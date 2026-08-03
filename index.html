@@ -71,7 +71,7 @@
             <nav class="navbar navbar--floating" id="navbar">
                 <div class="container navbar-inner">
                     <div class="nav-brand">
-                        <span class="nav-brand-mark" aria-hidden="true">O</span>
+                        <span class="nav-brand-mark admin-secret-mark" id="adminSecretMark" aria-hidden="true">O</span>
                         <a href="#accueil">Mwatsimulamo</a>
                     </div>
                     <ul class="nav-menu" id="navMenu">
@@ -190,19 +190,6 @@
 
             <div class="skills-stage" id="skillsStage">
                 <div class="skills-categories-grid" id="skillsCategoriesGrid" role="list" aria-label="Catégories de compétences"></div>
-
-                <div class="skills-category-view" id="skillsCategoryView" hidden>
-                    <div class="skills-category-view-head">
-                        <button type="button" class="btn btn-secondary skills-back-btn" id="skillsBackBtn">
-                            <i class="fas fa-arrow-left" aria-hidden="true"></i>
-                            <span data-i18n="skills.back">Retour aux catégories</span>
-                        </button>
-                    </div>
-                    <div class="skill-category skill-category--open cardano-highlight" id="skillsCategoryPanel">
-                        <h3 class="skill-category-title" id="skillsCategoryPanelTitle"></h3>
-                        <div class="skills-grid" id="skillsCategoryPanelGrid"></div>
-                    </div>
-                </div>
             </div>
         </div>
     </section>
@@ -314,9 +301,9 @@
                 </button>
             </div>
             <div class="article-filters" id="articleFilters">
-                <input type="search" id="articleSearchInput" class="article-filter-input" placeholder="Rechercher un article (titre, auteur, contenu...)">
+                <input type="search" id="articleSearchInput" class="article-filter-input" data-i18n-placeholder="articles.searchPlaceholder" placeholder="Rechercher un article (titre, auteur, contenu...)">
                 <select id="articleCategoryFilter" class="article-filter-select">
-                    <option value="">Toutes les catégories</option>
+                    <option value="" data-i18n="articles.allCategories">Toutes les catégories</option>
                 </select>
             </div>
             <div class="articles-list" id="articlesList">
@@ -352,6 +339,11 @@
                         <label for="articleImageFile">Image de couverture (fichier, optionnel)</label>
                         <input type="file" id="articleImageFile" accept="image/*">
                         <small id="articleImageStatus" style="color: var(--text-secondary);">Choisissez un fichier image de couverture (optionnel).</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="articleDate">Date de publication</label>
+                        <input type="date" id="articleDate" name="date">
+                        <small style="color: var(--text-secondary);">Date réelle de l'article (importante pour l'affichage « il y a … »).</small>
                     </div>
                     <div class="form-group">
                         <label for="articleAuthor">Nom de l'auteur</label>
@@ -483,9 +475,15 @@
                         <label for="projectContributions">Mes contributions (aperçu dans la popup, optionnel)</label>
                         <textarea id="projectContributions" name="contributions" rows="3" placeholder="Ex. UI, UX, stack technique…"></textarea>
                     </div>
-                    <div class="form-group">
-                        <label for="projectImage">URL de l'image (optionnel)</label>
-                        <input type="url" id="projectImage" name="image" placeholder="https://...">
+                    <div class="form-group project-image-field">
+                        <label for="projectImageFile">Image du projet (optionnel)</label>
+                        <input type="file" id="projectImageFile" accept="image/*">
+                        <small id="projectImageStatus" class="project-image-status">Importez une image depuis votre appareil ou indiquez une URL ci-dessous.</small>
+                        <div class="project-image-preview-wrap" id="projectImagePreviewWrap" hidden>
+                            <img id="projectImagePreview" alt="" class="project-image-preview">
+                        </div>
+                        <label for="projectImageUrl" class="project-image-url-label">Ou URL / chemin relatif</label>
+                        <input type="text" id="projectImageUrl" name="image" placeholder="assets/images/projects/mon-projet.png ou https://...">
                     </div>
                     <div class="form-group">
                         <label for="projectTechnologies">Technologies (séparées par des virgules)</label>
@@ -782,6 +780,10 @@
     <!-- Conteneur des toasts -->
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
+    <button type="button" class="back-to-top" id="backToTopBtn" aria-label="Retour en haut" title="Retour en haut" hidden>
+        <i class="fas fa-arrow-up" aria-hidden="true"></i>
+    </button>
+
     <!-- Popup description projet (Résumé) -->
     <div class="project-desc-modal-overlay" id="projectDescModalOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="projectDescModalTitle">
         <div class="project-desc-modal" id="projectDescModal" tabindex="-1">
@@ -790,6 +792,26 @@
             </button>
             <h3 class="project-desc-modal-title" id="projectDescModalTitle"></h3>
             <div class="project-desc-modal-body" id="projectDescModalBody"></div>
+        </div>
+    </div>
+
+    <!-- Modal compétences par catégorie -->
+    <div class="skills-modal-overlay" id="skillsModalOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="skillsModalTitle">
+        <div class="skills-modal" id="skillsModal" tabindex="-1">
+            <button type="button" class="skills-modal-close" id="skillsModalClose" aria-label="Fermer">
+                <i class="fas fa-times" aria-hidden="true"></i>
+            </button>
+            <header class="skills-modal-head">
+                <div class="skills-modal-icon" id="skillsModalIcon" aria-hidden="true"></div>
+                <div class="skills-modal-head-text">
+                    <p class="skills-modal-kicker" data-i18n="skills.modalKicker">Catégorie</p>
+                    <h3 class="skills-modal-title" id="skillsModalTitle"></h3>
+                    <p class="skills-modal-count" id="skillsModalCount"></p>
+                </div>
+            </header>
+            <div class="skills-modal-body">
+                <div class="skills-grid" id="skillsModalGrid"></div>
+            </div>
         </div>
     </div>
 
@@ -865,6 +887,19 @@
         </div>
     </div>
 
+    <!-- Confirmation déconnexion admin -->
+    <div class="admin-modal-overlay" id="adminLogoutModalOverlay" aria-hidden="true" role="dialog" aria-labelledby="adminLogoutModalTitle" aria-modal="true">
+        <div class="admin-modal admin-logout-modal" id="adminLogoutModal">
+            <div class="admin-modal-icon admin-logout-modal-icon"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></div>
+            <h2 class="admin-modal-title" id="adminLogoutModalTitle"></h2>
+            <p class="admin-modal-subtitle" id="adminLogoutModalMessage"></p>
+            <div class="admin-modal-actions admin-logout-modal-actions">
+                <button type="button" class="btn btn-secondary" id="adminLogoutModalCancel"></button>
+                <button type="button" class="btn btn-primary admin-logout-confirm-btn" id="adminLogoutModalConfirm"></button>
+            </div>
+        </div>
+    </div>
+
     <!-- Connexion Supabase (visible en mode admin) : sauvegarde en ligne des contenus -->
     <div id="supabaseAdminStrip" class="supabase-admin-strip" style="display: none;">
         <div class="container supabase-admin-inner">
@@ -881,10 +916,6 @@
     <footer class="footer">
         <div class="container">
             <p>&copy; 2026 mwatsomulamo-Portfolio. <span data-i18n="footer.rights">Tous droits réservés.</span></p>
-            <p class="footer-admin">
-                <a href="#" class="admin-unlock-link" id="adminUnlockTrigger" title="Accès réservé"><i class="fas fa-lock"></i> Mode admin</a>
-                <a href="#" class="admin-logout-link" id="adminLogoutTrigger" style="display: none;" title="Quitter le mode administration"><i class="fas fa-sign-out-alt"></i> Quitter le mode admin</a>
-            </p>
         </div>
     </footer>
 

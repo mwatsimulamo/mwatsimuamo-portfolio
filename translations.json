@@ -75,7 +75,15 @@
       "skillOne": "compétence",
       "skillMany": "compétences",
       "emptyCategory": "Aucune compétence dans cette catégorie.",
-      "loading": "Chargement des compétences..."
+      "loading": "Chargement des compétences...",
+      "modalKicker": "Catégorie",
+      "closeModal": "Fermer"
+    },
+    "adminGate": {
+      "logoutTitle": "Quitter le mode administration ?",
+      "logoutMessage": "Les outils d'édition seront masqués. Vous pourrez vous reconnecter à tout moment.",
+      "logoutConfirm": "Se déconnecter",
+      "logoutCancel": "Rester connecté"
     },
     "experiences": {
       "title": "Expériences",
@@ -105,8 +113,19 @@
       "loadMore": "Charger plus",
       "loadLess": "Charger moins",
       "ujuziLabs": {
+        "title": "UJUZI Labs",
         "contributions": "UI, UX, outil de pilotage des activités ; Web3, Cardano, validateurs et volets environnementaux intégrés au site.",
         "description": "Un site web pour la gestion au quotidien des activités d'UJUZI Labs. UJUZI Labs est un centre d'innovation engagé dans l'éducation et l'incubation des talents en Afrique centrale ; ses activités incluent notamment l'éducation Web3, des projets blockchain sur Cardano, des validateurs, des projets liés à l'environnement, et le développement du site a cherché à intégrer tous ces aspects."
+      },
+      "wenze": {
+        "title": "Wenze",
+        "contributions": "UI, UX, Supabase (backend), blockchain Cardano (connexion wallet, paiement ADA, smart contract d'escrow, distribution ADA via Wenze Points).",
+        "description": "Marketplace de confiance pour Goma (RDC) permettant l'achat et la vente en ligne. Les paiements en ADA sont sécurisés par un smart contract Cardano en escrow jusqu'à confirmation par l'acheteur. Authentification, messagerie intégrée et système de points WZP. Déployé sur le testnet Preprod."
+      },
+      "gomaHubCats": {
+        "title": "Goma Hub-CATS 2026",
+        "contributions": "UI, IX",
+        "description": "Vitrine mettant en avant l'organisation et la collaboration des équipes du hackathon CATS 2026, sous l'égide du Goma Hub."
       }
     },
     "articles": {
@@ -115,7 +134,20 @@
       "noArticles": "Aucun article disponible pour le moment.",
       "readArticle": "Lire l'article",
       "previous": "Précédent",
-      "next": "Suivant"
+      "next": "Suivant",
+      "searchPlaceholder": "Rechercher un article (titre, auteur, contenu…)",
+      "allCategories": "Toutes les catégories",
+      "relative": {
+        "justNow": "À l'instant",
+        "minutes": "Il y a {n} min",
+        "hours": "Il y a {n} h",
+        "today": "Aujourd'hui",
+        "yesterday": "Hier",
+        "days": "Il y a {n} jour(s)",
+        "weeks": "Il y a {n} sem.",
+        "months": "Il y a {n} mois",
+        "years": "Il y a {n} an(s)"
+      }
     },
     "newsletter": {
       "kicker": "Newsletter",
@@ -151,7 +183,8 @@
     "footer": {
       "rights": "Tous droits réservés.",
       "developed": "Développé avec",
-      "and": "et passion"
+      "and": "et passion",
+      "backToTop": "Retour en haut"
     }
   },
   "en": {
@@ -230,7 +263,15 @@
       "skillOne": "skill",
       "skillMany": "skills",
       "emptyCategory": "No skills in this category yet.",
-      "loading": "Loading skills..."
+      "loading": "Loading skills...",
+      "modalKicker": "Category",
+      "closeModal": "Close"
+    },
+    "adminGate": {
+      "logoutTitle": "Leave admin mode?",
+      "logoutMessage": "Editing tools will be hidden. You can sign in again anytime.",
+      "logoutConfirm": "Sign out",
+      "logoutCancel": "Stay signed in"
     },
     "experiences": {
       "title": "Experience",
@@ -260,8 +301,19 @@
       "loadMore": "Load more",
       "loadLess": "Load less",
       "ujuziLabs": {
+        "title": "UJUZI Labs",
         "contributions": "UI, UX, activity management; Web3, Cardano, validators and environmental aspects brought together on the site.",
         "description": "A website for managing UJUZI Labs' day-to-day activities. UJUZI Labs is an innovation centre focused on education and incubating talent in Central Africa; its activities include Web3 education, Cardano blockchain projects, validators, environmental projects, and developing the site aimed to reflect all of these dimensions."
+      },
+      "wenze": {
+        "title": "Wenze",
+        "contributions": "UI, UX, Supabase (backend), Cardano blockchain (wallet connection, ADA payment, escrow smart contract, ADA distribution through Wenze Points).",
+        "description": "Trusted marketplace for Goma (DRC) enabling online buying and selling. Payments in ADA are secured via a Cardano smart contract escrow until confirmed by the buyer. Features include user authentication, integrated messaging, and a WZP points system. Deployed on the Preprod testnet."
+      },
+      "gomaHubCats": {
+        "title": "Goma Hub-CATS 2026",
+        "contributions": "UI, IX",
+        "description": "A showcase highlighting the organization and collaboration of teams participating in the CATS 2026 Hackathon under the guidance of the Goma Hub."
       }
     },
     "articles": {
@@ -270,7 +322,20 @@
       "noArticles": "No articles available at the moment.",
       "readArticle": "Read article",
       "previous": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "searchPlaceholder": "Search articles (title, author, content…)",
+      "allCategories": "All categories",
+      "relative": {
+        "justNow": "Just now",
+        "minutes": "{n} min ago",
+        "hours": "{n} h ago",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "days": "{n} day(s) ago",
+        "weeks": "{n} wk ago",
+        "months": "{n} mo ago",
+        "years": "{n} yr ago"
+      }
     },
     "newsletter": {
       "kicker": "Newsletter",
@@ -306,7 +371,8 @@
     "footer": {
       "rights": "All rights reserved.",
       "developed": "Developed with",
-      "and": "and passion"
+      "and": "and passion",
+      "backToTop": "Back to top"
     }
   }
 }

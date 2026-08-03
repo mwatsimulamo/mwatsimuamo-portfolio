@@ -472,18 +472,199 @@ function showAdminSupabaseModal() {
     });
 }
 
+function getAdminGateText(key, fallback) {
+    const gate = translations[currentLang] && translations[currentLang].adminGate;
+    if (gate && typeof gate[key] === 'string' && gate[key].trim()) return gate[key];
+    return fallback;
+}
+
+/**
+ * Modal de confirmation avant déconnexion admin.
+ * @returns {Promise<boolean>}
+ */
+function showAdminLogoutConfirm() {
+    const overlay = document.getElementById('adminLogoutModalOverlay');
+    const titleEl = document.getElementById('adminLogoutModalTitle');
+    const msgEl = document.getElementById('adminLogoutModalMessage');
+    const cancelBtn = document.getElementById('adminLogoutModalCancel');
+    const confirmBtn = document.getElementById('adminLogoutModalConfirm');
+    if (!overlay || !titleEl || !msgEl || !cancelBtn || !confirmBtn) return Promise.resolve(false);
+
+    titleEl.textContent = getAdminGateText('logoutTitle', 'Quitter le mode administration ?');
+    msgEl.textContent = getAdminGateText('logoutMessage', '');
+    cancelBtn.textContent = getAdminGateText('logoutCancel', 'Annuler');
+    confirmBtn.innerHTML = '<i class="fas fa-sign-out-alt" aria-hidden="true"></i> ' + escapeHtml(getAdminGateText('logoutConfirm', 'Se déconnecter'));
+
+    return new Promise(function (resolve) {
+        var settled = false;
+        function closeModal() {
+            overlay.classList.remove('admin-modal--open');
+            overlay.setAttribute('aria-hidden', 'true');
+            document.body.style.overflow = '';
+        }
+        function done(confirmed) {
+            if (settled) return;
+            settled = true;
+            closeModal();
+            cancelBtn.removeEventListener('click', onCancel);
+            confirmBtn.removeEventListener('click', onConfirm);
+            overlay.removeEventListener('click', onOverlayClick);
+            document.removeEventListener('keydown', onEscape);
+            resolve(!!confirmed);
+        }
+        function onCancel() { done(false); }
+        function onConfirm() { done(true); }
+        function onOverlayClick(e) {
+            if (e.target === overlay) done(false);
+        }
+        function onEscape(e) {
+            if (e.key === 'Escape') done(false);
+        }
+
+        cancelBtn.addEventListener('click', onCancel);
+        confirmBtn.addEventListener('click', onConfirm);
+        overlay.addEventListener('click', onOverlayClick);
+        document.addEventListener('keydown', onEscape);
+
+        overlay.classList.add('admin-modal--open');
+        overlay.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        cancelBtn.focus();
+    });
+}
+
 /**
  * Affiche ou masque l'interface d'administration selon la session
  */
 function setAdminUIVisibility(isAdmin) {
     const adminOnly = document.querySelectorAll('.admin-only');
-    const unlockLink = document.getElementById('adminUnlockTrigger');
-    const logoutLink = document.getElementById('adminLogoutTrigger');
     adminOnly.forEach(el => {
         el.style.display = isAdmin ? '' : 'none';
     });
-    if (unlockLink) unlockLink.style.display = isAdmin ? 'none' : '';
-    if (logoutLink) logoutLink.style.display = isAdmin ? '' : 'none';
+}
+
+function openAdminUnlockFlow() {
+    if (supabaseAdminAuthenticated) {
+        showToast('Mode admin déjà actif.', 'info');
+        return;
+    }
+    showAdminSupabaseModal().then(async function (credentials) {
+        if (!credentials) return;
+        if (!credentials.email || !credentials.password) {
+            showToast('Email et mot de passe requis.', 'info');
+            return;
+        }
+        if (typeof window.portfolioSbSignInWithPassword !== 'function') {
+            showToast('Supabase non configuré.', 'info');
+            return;
+        }
+        const out = await window.portfolioSbSignInWithPassword(credentials.email, credentials.password);
+        if (!out || !out.ok) {
+            showToast((out && out.reason) ? out.reason : 'Connexion impossible.', 'info');
+            return;
+        }
+        showToast('Mode admin activé.', 'success');
+    });
+}
+
+function logoutAdminSession() {
+    supabaseAdminAuthenticated = false;
+    setAdminUIVisibility(false);
+    setSupabaseStripVisibility(false);
+    const adminPanel = document.getElementById('adminPanel');
+    const adminProjectPanel = document.getElementById('adminProjectPanel');
+    const adminExperiencePanel = document.getElementById('adminExperiencePanel');
+    if (adminPanel) adminPanel.style.display = 'none';
+    if (adminProjectPanel) adminProjectPanel.style.display = 'none';
+    if (adminExperiencePanel) adminExperiencePanel.style.display = 'none';
+    if (typeof window.portfolioSbSignOutAll === 'function') {
+        window.portfolioSbSignOutAll();
+    }
+    showToast('Mode admin désactivé.', 'info');
+}
+
+function initAdminSecretAccess() {
+    const mark = document.getElementById('adminSecretMark');
+    let tapCount = 0;
+    let tapTimer = null;
+    const tapWindowMs = 2600;
+    const tapsRequired = 2;
+
+    function resetTaps() {
+        tapCount = 0;
+        if (tapTimer) {
+            clearTimeout(tapTimer);
+            tapTimer = null;
+        }
+    }
+
+    function registerSecretTap() {
+        tapCount += 1;
+        if (tapTimer) clearTimeout(tapTimer);
+        tapTimer = setTimeout(resetTaps, tapWindowMs);
+        if (tapCount < tapsRequired) return;
+        resetTaps();
+        if (supabaseAdminAuthenticated) {
+            showAdminLogoutConfirm().then(function (confirmed) {
+                if (confirmed) logoutAdminSession();
+            });
+            return;
+        }
+        openAdminUnlockFlow();
+    }
+
+    if (mark) {
+        mark.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            registerSecretTap();
+        });
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (!e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey) return;
+        if (e.key !== 'M' && e.key !== 'm') return;
+        const tag = (e.target && e.target.tagName) ? String(e.target.tagName).toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        e.preventDefault();
+        if (supabaseAdminAuthenticated) {
+            showAdminLogoutConfirm().then(function (confirmed) {
+                if (confirmed) logoutAdminSession();
+            });
+        } else {
+            openAdminUnlockFlow();
+        }
+    });
+}
+
+function initBackToTop() {
+    const btn = document.getElementById('backToTopBtn');
+    if (!btn) return;
+
+    const revealOffset = 420;
+
+    function updateBackToTopLabel() {
+        const label = (translations[currentLang] && translations[currentLang].footer && translations[currentLang].footer.backToTop)
+            ? translations[currentLang].footer.backToTop
+            : (currentLang === 'en' ? 'Back to top' : 'Retour en haut');
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
+    }
+
+    function onScroll() {
+        const show = window.scrollY > revealOffset;
+        btn.hidden = !show;
+        btn.classList.toggle('back-to-top--visible', show);
+    }
+
+    btn.addEventListener('click', function () {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    updateBackToTopLabel();
+    onScroll();
+    window.__updateBackToTopLabel = updateBackToTopLabel;
 }
 
 function refreshAdminOnlyVisibility() {
@@ -507,6 +688,7 @@ function setAdminFromSupabaseSession(session) {
 function initAdminGate() {
     setAdminUIVisibility(!!supabaseAdminAuthenticated);
     setSupabaseStripVisibility(false);
+    initAdminSecretAccess();
 
     if (window.__portfolioSupabaseSession) {
         setAdminFromSupabaseSession(window.__portfolioSupabaseSession);
@@ -516,52 +698,6 @@ function initAdminGate() {
         const session = ev && ev.detail ? ev.detail.session : null;
         setAdminFromSupabaseSession(session);
     });
-
-    const unlockTrigger = document.getElementById('adminUnlockTrigger');
-    const logoutTrigger = document.getElementById('adminLogoutTrigger');
-
-    if (unlockTrigger) {
-        unlockTrigger.addEventListener('click', function(e) {
-            e.preventDefault();
-            if (supabaseAdminAuthenticated) {
-                showToast('Mode admin actif via Supabase.', 'success');
-                return;
-            }
-            showAdminSupabaseModal().then(async function (credentials) {
-                if (!credentials) return;
-                if (!credentials.email || !credentials.password) {
-                    showToast('Email et mot de passe requis.', 'info');
-                    return;
-                }
-                if (typeof window.portfolioSbSignInWithPassword !== 'function') {
-                    showToast('Supabase non configure.', 'info');
-                    return;
-                }
-                const out = await window.portfolioSbSignInWithPassword(credentials.email, credentials.password);
-                if (!out || !out.ok) {
-                    showToast((out && out.reason) ? out.reason : 'Connexion impossible.', 'info');
-                    return;
-                }
-                showToast('Mode admin active.', 'success');
-            });
-        });
-    }
-
-    if (logoutTrigger) {
-        logoutTrigger.addEventListener('click', function(e) {
-            e.preventDefault();
-            supabaseAdminAuthenticated = false;
-            setAdminUIVisibility(false);
-            setSupabaseStripVisibility(false);
-            document.getElementById('adminPanel') && (document.getElementById('adminPanel').style.display = 'none');
-            document.getElementById('adminProjectPanel') && (document.getElementById('adminProjectPanel').style.display = 'none');
-            document.getElementById('adminExperiencePanel') && (document.getElementById('adminExperiencePanel').style.display = 'none');
-            if (typeof window.portfolioSbSignOutAll === 'function') {
-                window.portfolioSbSignOutAll();
-            }
-            showToast('Mode admin désactivé.', 'info');
-        });
-    }
 }
 
 /**
@@ -617,6 +753,7 @@ function initThemeToggle() {
 document.addEventListener('DOMContentLoaded', function() {
     initThemeToggle();
     initAdminGate();
+    initBackToTop();
     initProjectDescriptionModal();
     initArticleReaderModal();
     initArticleListClickDelegation();
@@ -641,6 +778,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initSkillsAdmin();
     initInlineAdminQuickEdit();
     initArticleImageTools();
+    initProjectImageTools();
     initDescriptionToolbars();
     if (typeof window.initSupabasePortfolioBar === 'function') {
         window.initSupabasePortfolioBar();
@@ -867,11 +1005,14 @@ function normalizeProjectKeyPart(str) {
 
 function getProjectDedupKey(project) {
     if (!project || typeof project !== 'object') return '';
+    if (project.titleKey && String(project.titleKey).trim()) {
+        return 'project-key:' + String(project.titleKey).trim();
+    }
     const demo = String(project.demo || '').trim().toLowerCase();
     if (demo && demo !== '#') return 'demo:' + demo;
     const github = String(project.github || '').trim().toLowerCase();
     if (github && github !== '#') return 'github:' + github;
-    return 'project:' + normalizeProjectKeyPart(project.title);
+    return 'project:' + normalizeProjectKeyPart(project.title || '');
 }
 
 function mergeProjectsListsPreferLocal(local, remote) {
@@ -1183,10 +1324,10 @@ function escapeAttr(str) {
  * @param {string} path
  * @returns {string|null}
  */
-function getTranslationStringByPath(path) {
+function getTranslationStringByPath(path, langOverride) {
     if (!path || typeof path !== 'string') return null;
     const keys = path.split('.').filter(Boolean);
-    let node = translations[currentLang];
+    let node = translations[langOverride || currentLang];
     for (let i = 0; i < keys.length; i++) {
         if (!node || typeof node !== 'object' || node[keys[i]] === undefined) {
             return null;
@@ -1197,9 +1338,9 @@ function getTranslationStringByPath(path) {
 }
 
 /**
- * Texte projet : clé i18n (contributionsKey / descriptionKey) ou champ brut.
+ * Texte projet : clé i18n (titleKey / contributionsKey / descriptionKey) ou champ brut.
  * @param {Object} project
- * @param {'contributions'|'description'} fieldName
+ * @param {'title'|'contributions'|'description'} fieldName
  * @returns {string}
  */
 function resolveProjectTextField(project, fieldName) {
@@ -1211,6 +1352,10 @@ function resolveProjectTextField(project, fieldName) {
     const raw = project[fieldName];
     if (raw != null && String(raw).trim()) return String(raw).trim();
     return '';
+}
+
+function resolveProjectTitle(project) {
+    return resolveProjectTextField(project, 'title') || 'Projet';
 }
 
 let projectDescModalReturnFocus = null;
@@ -1600,9 +1745,12 @@ function openArticleReaderModal(article, pushHistory) {
     if (!page || !titleEl || !bodyEl) return;
     articleReaderReturnFocus = document.activeElement;
     titleEl.textContent = article.title || '';
-    const dateText = article.date ? formatDate(article.date) : '';
-    const authorText = article.author ? ('Par ' + article.author) : '';
-    dateEl.textContent = [dateText, authorText].filter(Boolean).join(' - ');
+    const dateText = article.date ? formatArticleDisplayDate(article) : '';
+    const relativeText = article.date ? formatArticleRelativeDate(article) : '';
+    const authorPrefix = currentLang === 'en' ? 'By' : 'Par';
+    const authorText = article.author ? (authorPrefix + ' ' + article.author) : '';
+    const dateLine = [relativeText, dateText].filter(Boolean).join(' · ');
+    dateEl.textContent = [dateLine, authorText].filter(Boolean).join(' — ');
     const img = article.image
         ? `<img src="${escapeAttr(article.image)}" alt="${escapeAttr(article.title || 'Article')}" class="article-cover-image" decoding="async" fetchpriority="high">`
         : '';
@@ -1659,52 +1807,153 @@ function tryOpenArticleFromUrl() {
     }
 }
 
-function projectTechIconClass(tech) {
-    const t = String(tech).toLowerCase();
-    if (t.includes('react')) return 'fab fa-react';
-    if (t.includes('vue')) return 'fab fa-vuejs';
-    if (t.includes('angular')) return 'fab fa-angular';
-    if (t.includes('node')) return 'fab fa-node-js';
-    if (t.includes('python')) return 'fab fa-python';
-    if (t.includes('figma')) return 'fab fa-figma';
-    if (t.includes('html')) return 'fab fa-html5';
-    if (t.includes('css') || t.includes('tailwind')) return 'fab fa-css3-alt';
-    if (t.includes('javascript') || t === 'js') return 'fab fa-js';
-    if (t.includes('typescript') || t === 'ts') return 'fas fa-code';
-    if (t.includes('vite')) return 'fas fa-bolt';
-    if (t.includes('shadcn')) return 'fas fa-cubes';
-    if (t.includes('cardano')) return 'fas fa-coins';
-    if (t.includes('supabase')) return 'fas fa-database';
-    if (t.includes('github')) return 'fab fa-github';
-    if (t.includes('git') && !t.includes('github')) return 'fab fa-git-alt';
-    return 'fas fa-layer-group';
+function sanitizeTechLabel(tech) {
+    return String(tech || '')
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u200d]/gu, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function getProjectImageFromForm() {
+    if (window.__projectImageDataUrl && String(window.__projectImageDataUrl).trim()) {
+        return String(window.__projectImageDataUrl).trim();
+    }
+    const urlEl = document.getElementById('projectImageUrl');
+    if (urlEl && urlEl.value.trim()) {
+        return urlEl.value.trim();
+    }
+    return null;
+}
+
+function setProjectImagePreview(src, statusMsg) {
+    const wrap = document.getElementById('projectImagePreviewWrap');
+    const img = document.getElementById('projectImagePreview');
+    const statusEl = document.getElementById('projectImageStatus');
+    if (statusEl && statusMsg) {
+        statusEl.textContent = statusMsg;
+    }
+    if (!wrap || !img) return;
+    if (src && String(src).trim()) {
+        img.src = src;
+        wrap.hidden = false;
+    } else {
+        img.removeAttribute('src');
+        wrap.hidden = true;
+    }
+}
+
+function resetProjectImageFormState() {
+    window.__projectImageDataUrl = '';
+    const fileInput = document.getElementById('projectImageFile');
+    const urlEl = document.getElementById('projectImageUrl');
+    const statusEl = document.getElementById('projectImageStatus');
+    if (fileInput) fileInput.value = '';
+    if (urlEl) urlEl.value = '';
+    if (statusEl) {
+        statusEl.textContent = 'Importez une image depuis votre appareil ou indiquez une URL ci-dessous.';
+    }
+    setProjectImagePreview('');
+}
+
+function initProjectImageTools() {
+    const fileInput = document.getElementById('projectImageFile');
+    const urlEl = document.getElementById('projectImageUrl');
+    if (!fileInput) return;
+    window.__projectImageDataUrl = '';
+
+    fileInput.addEventListener('change', function () {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) {
+            window.__projectImageDataUrl = '';
+            setProjectImagePreview(getProjectImageFromForm() || '', 'Aucun fichier sélectionné.');
+            return;
+        }
+        if (!file.type || !file.type.startsWith('image/')) {
+            window.__projectImageDataUrl = '';
+            setProjectImagePreview('', 'Le fichier sélectionné n’est pas une image.');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = function () {
+            window.__projectImageDataUrl = String(reader.result || '');
+            if (urlEl) urlEl.value = '';
+            setProjectImagePreview(window.__projectImageDataUrl, 'Image importée — prête pour enregistrement.');
+        };
+        reader.onerror = function () {
+            setProjectImagePreview('', 'Erreur lors de l’import de l’image.');
+        };
+        reader.readAsDataURL(file);
+    });
+
+    if (urlEl) {
+        urlEl.addEventListener('input', function () {
+            if (urlEl.value.trim()) {
+                window.__projectImageDataUrl = '';
+                if (fileInput) fileInput.value = '';
+                setProjectImagePreview(urlEl.value.trim(), 'Aperçu depuis l’URL.');
+            } else {
+                setProjectImagePreview('');
+            }
+        });
+    }
+}
+
+function loadProjectImageIntoForm(imageValue) {
+    const urlEl = document.getElementById('projectImageUrl');
+    const fileInput = document.getElementById('projectImageFile');
+    const img = imageValue != null ? String(imageValue).trim() : '';
+    window.__projectImageDataUrl = '';
+    if (fileInput) fileInput.value = '';
+    if (!img) {
+        if (urlEl) urlEl.value = '';
+        setProjectImagePreview('', 'Importez une image depuis votre appareil ou indiquez une URL ci-dessous.');
+        return;
+    }
+    if (img.indexOf('data:image/') === 0) {
+        window.__projectImageDataUrl = img;
+        if (urlEl) urlEl.value = '';
+        setProjectImagePreview(img, 'Image déjà enregistrée pour ce projet.');
+        return;
+    }
+    if (urlEl) urlEl.value = img;
+    setProjectImagePreview(img, 'Image actuelle du projet.');
 }
 
 function createProjectCard(project, projectIndex) {
     const card = document.createElement('div');
-    card.className = 'project-card';
+    card.className = 'project-card' + (project.cardano ? ' project-card--cardano' : '');
 
-    const titleSafe = escapeHtml(project.title);
+    const titleSafe = escapeHtml(resolveProjectTitle(project));
     const imgSrc = project.image ? escapeAttr(project.image) : '';
 
     let imageHTML = '<div class="project-image-wrap">';
     if (project.image) {
-        imageHTML += `<img src="${imgSrc}" alt="${titleSafe}" class="project-image" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`;
+        imageHTML += `<img src="${imgSrc}" alt="${titleSafe}" class="project-image" loading="lazy" decoding="async" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`;
     }
     imageHTML += `
         <div class="project-image-placeholder" style="display: ${project.image ? 'none' : 'flex'};">
-            <i class="fas fa-code"></i>
+            <i class="fas fa-layer-group" aria-hidden="true"></i>
         </div>
-    </div>`;
+        <div class="project-image-shade" aria-hidden="true"></div>
+    `;
+    if (project.cardano) {
+        imageHTML += '<span class="project-card-badge">Cardano</span>';
+    }
+    imageHTML += '</div>';
 
     const technologies = Array.isArray(project.technologies) ? project.technologies : [];
     const techItems = technologies
-        .map(tech => {
-            const techSafe = escapeHtml(tech);
-            const iconClass = projectTechIconClass(tech);
-            return `<span class="project-tech-item"><i class="${iconClass}" aria-hidden="true"></i><span>${techSafe}</span></span>`;
+        .map(function (tech) {
+            const techSafe = escapeHtml(sanitizeTechLabel(tech));
+            if (!techSafe) return '';
+            return `<span class="project-tech-pill">${techSafe}</span>`;
         })
+        .filter(Boolean)
         .join('');
+
+    const techRowHTML = techItems
+        ? `<div class="project-tech-list" role="list">${techItems}</div>`
+        : '';
 
     const t = translations[currentLang] && translations[currentLang].projects ? translations[currentLang].projects : {};
     const codeText = t.viewCode || 'Code';
@@ -1777,7 +2026,7 @@ function createProjectCard(project, projectIndex) {
         ${imageHTML}
         <div class="project-content">
             <h3 class="project-title">${titleSafe}</h3>
-            <div class="project-tech-row">${techItems}</div>
+            ${techRowHTML}
             ${footerHTML}
         </div>
     `;
@@ -1797,7 +2046,7 @@ function createProjectCard(project, projectIndex) {
         descToggle.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
-            openProjectDescriptionModal(project.title, contribBodyHtml, descBodyHtml, project.contributionsTitle);
+            openProjectDescriptionModal(resolveProjectTitle(project), contribBodyHtml, descBodyHtml, project.contributionsTitle);
         });
     }
 
@@ -2311,12 +2560,12 @@ function setupArticleCategorySelect(selectedValue) {
 }
 
 function sortArticlesByPublicationDateDesc(a, b) {
-    const tsA = Date.parse(a && a.date ? a.date : '');
-    const tsB = Date.parse(b && b.date ? b.date : '');
-    const safeA = Number.isFinite(tsA) ? tsA : 0;
-    const safeB = Number.isFinite(tsB) ? tsB : 0;
-    if (safeB !== safeA) return safeB - safeA;
-    return String((b && b.title) || '').localeCompare(String((a && a.title) || ''), 'fr');
+    const metaA = getArticlePublicationMeta(a);
+    const metaB = getArticlePublicationMeta(b);
+    const tsA = metaA ? metaA.instant.getTime() : 0;
+    const tsB = metaB ? metaB.instant.getTime() : 0;
+    if (tsB !== tsA) return tsB - tsA;
+    return String((b && b.title) || '').localeCompare(String((a && a.title) || ''), currentLang === 'en' ? 'en' : 'fr');
 }
 
 function initArticleFilters() {
@@ -2376,7 +2625,10 @@ function buildArticleCategoryFilter(allArticles) {
         .filter(Boolean)))
         .sort(function (a, b) { return a.localeCompare(b, 'fr'); });
     const current = articleFilterState.category;
-    const options = ['<option value="">Toutes les catégories</option>']
+    const allCatLabel = (translations[currentLang] && translations[currentLang].articles && translations[currentLang].articles.allCategories)
+        ? translations[currentLang].articles.allCategories
+        : 'Toutes les catégories';
+    const options = [`<option value="">${escapeHtml(allCatLabel)}</option>`]
         .concat(categories.map(function (cat) {
             const value = escapeAttr(cat.toLowerCase());
             const label = escapeHtml(cat);
@@ -2455,24 +2707,95 @@ function exportArticles() {
  * @param {Object} article - Données de l'article
  * @returns {HTMLElement} - Élément HTML de l'article
  */
-function formatArticleRelativeDate(dateString) {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    const ts = date.getTime();
-    if (!Number.isFinite(ts)) return '';
-    const now = Date.now();
-    const diffMs = Math.max(0, now - ts);
-    const minutes = Math.floor(diffMs / 60000);
-    const hours = Math.floor(diffMs / 3600000);
-    const days = Math.floor(diffMs / 86400000);
-    const weeks = Math.floor(days / 7);
+function getArticlesRelativeLabels() {
+    const pack = translations[currentLang] && translations[currentLang].articles && translations[currentLang].articles.relative;
+    return pack || {};
+}
+
+function formatRelativeTemplate(template, n) {
+    return String(template || '').replace(/\{n\}/g, String(n));
+}
+
+function parsePublicationDate(dateString) {
+    if (dateString == null || dateString === '') return null;
+    const raw = String(dateString).trim();
+    if (!raw) return null;
+    const dateOnly = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (dateOnly) {
+        const y = parseInt(dateOnly[1], 10);
+        const m = parseInt(dateOnly[2], 10) - 1;
+        const d = parseInt(dateOnly[3], 10);
+        const local = new Date(y, m, d, 12, 0, 0, 0);
+        return Number.isFinite(local.getTime()) ? local : null;
+    }
+    const parsed = new Date(raw);
+    return Number.isFinite(parsed.getTime()) ? parsed : null;
+}
+
+function startOfLocalDay(date) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function diffCalendarDays(fromDate, toDate) {
+    const from = startOfLocalDay(fromDate);
+    const to = startOfLocalDay(toDate || new Date());
+    return Math.round((to.getTime() - from.getTime()) / 86400000);
+}
+
+function getArticlePublicationMeta(articleOrDate) {
+    if (articleOrDate && typeof articleOrDate === 'object') {
+        if (articleOrDate.publishedAt) {
+            const precise = new Date(articleOrDate.publishedAt);
+            if (Number.isFinite(precise.getTime())) {
+                return { instant: precise, dateOnly: false };
+            }
+        }
+        if (articleOrDate.date) {
+            const day = parsePublicationDate(articleOrDate.date);
+            if (day) return { instant: day, dateOnly: true };
+        }
+        return null;
+    }
+    const day = parsePublicationDate(articleOrDate);
+    return day ? { instant: day, dateOnly: true } : null;
+}
+
+function formatArticleRelativeDate(articleOrDate) {
+    const meta = getArticlePublicationMeta(articleOrDate);
+    if (!meta) return '';
+    const pub = meta.instant;
+    const now = new Date();
+    const labels = getArticlesRelativeLabels();
     const isEn = currentLang === 'en';
-    if (minutes < 1) return isEn ? 'Just now' : 'À l\'instant';
-    if (minutes < 60) return isEn ? `${minutes} min ago` : `Il y a ${minutes} min`;
-    if (hours < 24) return isEn ? `${hours} hour${hours > 1 ? 's' : ''} ago` : `Il y a ${hours} heure${hours > 1 ? 's' : ''}`;
-    if (days < 7) return isEn ? `${days} day${days > 1 ? 's' : ''} ago` : `Il y a ${days} jour${days > 1 ? 's' : ''}`;
-    if (weeks < 5) return isEn ? `${weeks} week${weeks > 1 ? 's' : ''} ago` : `Il y a ${weeks} semaine${weeks > 1 ? 's' : ''}`;
-    return formatDate(dateString);
+
+    if (!meta.dateOnly) {
+        const diffMs = Math.max(0, now.getTime() - pub.getTime());
+        const minutes = Math.floor(diffMs / 60000);
+        const hours = Math.floor(diffMs / 3600000);
+        if (minutes < 1) return labels.justNow || (isEn ? 'Just now' : 'À l\'instant');
+        if (minutes < 60) return formatRelativeTemplate(labels.minutes || (isEn ? '{n} min ago' : 'Il y a {n} min'), minutes);
+        if (hours < 24 && diffCalendarDays(pub, now) === 0) {
+            return formatRelativeTemplate(labels.hours || (isEn ? '{n} h ago' : 'Il y a {n} h'), hours);
+        }
+    }
+
+    const days = diffCalendarDays(pub, now);
+    if (days < 0) return formatDate(pub);
+    if (days === 0) return labels.today || (isEn ? 'Today' : 'Aujourd\'hui');
+    if (days === 1) return labels.yesterday || (isEn ? 'Yesterday' : 'Hier');
+    if (days < 7) return formatRelativeTemplate(labels.days || (isEn ? '{n} day(s) ago' : 'Il y a {n} jour(s)'), days);
+    const weeks = Math.floor(days / 7);
+    if (days < 35) return formatRelativeTemplate(labels.weeks || (isEn ? '{n} wk ago' : 'Il y a {n} sem.'), weeks);
+    const months = Math.floor(days / 30);
+    if (days < 365) return formatRelativeTemplate(labels.months || (isEn ? '{n} mo ago' : 'Il y a {n} mois'), Math.max(1, months));
+    const years = Math.floor(days / 365);
+    return formatRelativeTemplate(labels.years || (isEn ? '{n} yr ago' : 'Il y a {n} an(s)'), Math.max(1, years));
+}
+
+function formatArticleDisplayDate(article) {
+    const meta = getArticlePublicationMeta(article);
+    if (!meta) return '';
+    return formatDate(meta.instant);
 }
 
 function createArticleItem(article, articleIndex) {
@@ -2506,7 +2829,7 @@ function createArticleItem(article, articleIndex) {
         metaParts.push(`<span class="article-card-author">${authorPrefix} ${escapeHtml(article.author)}</span>`);
     }
     if (article.date) {
-        metaParts.push(`<span class="article-card-date">${escapeHtml(formatArticleRelativeDate(article.date))}</span>`);
+        metaParts.push(`<span class="article-card-date">${escapeHtml(formatArticleRelativeDate(article))}</span>`);
     }
     const metaHTML = metaParts.length
         ? `<div class="article-card-meta">${metaParts.join('<span class="article-card-meta-sep" aria-hidden="true">·</span>')}</div>`
@@ -2832,9 +3155,19 @@ function checkProfileImage() {
  * @param {string} dateString - Date au format ISO
  * @returns {string} - Date formatée
  */
-function formatDate(dateString) {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('fr-FR', {
+function formatDate(dateInput) {
+    let date = null;
+    if (dateInput instanceof Date) {
+        date = dateInput;
+    } else if (dateInput && typeof dateInput === 'object' && dateInput.date) {
+        const meta = getArticlePublicationMeta(dateInput);
+        date = meta ? meta.instant : null;
+    } else {
+        date = parsePublicationDate(dateInput);
+    }
+    if (!date || !Number.isFinite(date.getTime())) return '';
+    const locale = currentLang === 'en' ? 'en-US' : 'fr-FR';
+    return date.toLocaleDateString(locale, {
         year: 'numeric',
         month: 'long',
         day: 'numeric'
@@ -2994,50 +3327,106 @@ function renderSkillsCategoriesGrid(skillsData) {
 }
 
 /**
- * Ouvre une catégorie et affiche ses compétences dans une carte type Cardano.
+ * Ouvre une catégorie dans une modal dédiée.
  */
+let skillsModalReturnFocus = null;
+
+function isSkillsModalOpen() {
+    const overlay = document.getElementById('skillsModalOverlay');
+    return !!(overlay && overlay.classList.contains('skills-modal--open'));
+}
+
+function skillsModalOnKeydown(e) {
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        closeSkillsCategory();
+    }
+}
+
+function openSkillsModalShell() {
+    const overlay = document.getElementById('skillsModalOverlay');
+    const closeBtn = document.getElementById('skillsModalClose');
+    const modal = document.getElementById('skillsModal');
+    if (!overlay) return;
+
+    const skillsT = translations[currentLang] && translations[currentLang].skills;
+    if (closeBtn) {
+        closeBtn.setAttribute('aria-label', (skillsT && skillsT.closeModal) ? skillsT.closeModal : 'Fermer');
+    }
+
+    if (!isSkillsModalOpen()) {
+        skillsModalReturnFocus = document.activeElement;
+        overlay.classList.add('skills-modal--open');
+        overlay.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        document.addEventListener('keydown', skillsModalOnKeydown);
+    }
+    if (modal) {
+        modal.focus();
+    }
+}
+
+function closeSkillsModalShell() {
+    const overlay = document.getElementById('skillsModalOverlay');
+    if (!overlay || !isSkillsModalOpen()) return;
+
+    overlay.classList.remove('skills-modal--open');
+    overlay.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    document.removeEventListener('keydown', skillsModalOnKeydown);
+
+    const modalEl = document.getElementById('skillsModal');
+    if (modalEl) modalEl.classList.remove('skills-modal--cardano');
+
+    const ref = skillsModalReturnFocus;
+    skillsModalReturnFocus = null;
+    if (ref && typeof ref.focus === 'function') {
+        try { ref.focus(); } catch (_) { /* ignore */ }
+    }
+}
+
 function openSkillsCategory(categoryKey) {
     if (!SKILL_CATEGORIES.includes(categoryKey)) return;
 
     activeSkillsCategory = categoryKey;
-    const hub = document.getElementById('skillsCategoriesGrid');
-    const view = document.getElementById('skillsCategoryView');
-    if (hub) hub.hidden = true;
-    if (view) view.hidden = false;
-
     renderSkillsCategoryPanel(categoryKey, currentSkillsData);
-    scrollToSection('competences');
+    openSkillsModalShell();
 }
 
 /**
- * Retour à la liste des catégories.
+ * Ferme la modal compétences.
  */
 function closeSkillsCategory() {
+    closeSkillsModalShell();
     activeSkillsCategory = null;
-    const hub = document.getElementById('skillsCategoriesGrid');
-    const view = document.getElementById('skillsCategoryView');
-    if (hub) hub.hidden = false;
-    if (view) view.hidden = true;
 }
 
 /**
- * Rendu des compétences d'une catégorie dans le panneau détaillé.
+ * Rendu des compétences d'une catégorie dans la modal.
  */
 function renderSkillsCategoryPanel(categoryKey, skillsData) {
     const meta = SKILL_CATEGORY_META[categoryKey];
-    const panel = document.getElementById('skillsCategoryPanel');
-    const titleEl = document.getElementById('skillsCategoryPanelTitle');
-    const grid = document.getElementById('skillsCategoryPanelGrid');
-    if (!meta || !panel || !titleEl || !grid) return;
+    const modal = document.getElementById('skillsModal');
+    const titleEl = document.getElementById('skillsModalTitle');
+    const countEl = document.getElementById('skillsModalCount');
+    const iconWrap = document.getElementById('skillsModalIcon');
+    const grid = document.getElementById('skillsModalGrid');
+    if (!meta || !titleEl || !grid) return;
 
-    panel.classList.add('cardano-highlight');
+    if (modal) {
+        modal.classList.toggle('skills-modal--cardano', !!meta.cardano);
+    }
+    if (iconWrap) {
+        iconWrap.innerHTML = '<i class="' + meta.icon + '" aria-hidden="true"></i>';
+        iconWrap.classList.toggle('skills-modal-icon--cardano', !!(meta.cardano || meta.certifications));
+    }
     grid.className = 'skills-grid' + (meta.certifications ? ' skills-grid--certifications' : '');
 
-    titleEl.innerHTML =
-        '<i class="' + meta.icon + '" aria-hidden="true"></i> ' +
-        '<span>' + escapeHtml(getSkillCategoryLabel(meta.labelKey)) + '</span>';
+    titleEl.textContent = getSkillCategoryLabel(meta.labelKey);
 
     const skills = (skillsData && skillsData[categoryKey]) ? skillsData[categoryKey] : [];
+    if (countEl) countEl.textContent = getSkillCountLabel(skills.length);
+
     if (!skills.length) {
         const emptyMsg = (translations[currentLang] && translations[currentLang].skills && translations[currentLang].skills.emptyCategory)
             ? translations[currentLang].skills.emptyCategory
@@ -3064,13 +3453,23 @@ function renderSkillsCategoryPanel(categoryKey, skillsData) {
 }
 
 /**
- * Navigation catégories ↔ compétences.
+ * Navigation modal compétences.
  */
 function initSkillsHub() {
-    const backBtn = document.getElementById('skillsBackBtn');
-    if (backBtn && !backBtn.dataset.bound) {
-        backBtn.dataset.bound = '1';
-        backBtn.addEventListener('click', closeSkillsCategory);
+    const overlay = document.getElementById('skillsModalOverlay');
+    if (overlay && !overlay.dataset.bound) {
+        overlay.dataset.bound = '1';
+        overlay.addEventListener('click', function (e) {
+            if (e.target === overlay) closeSkillsCategory();
+        });
+    }
+    const closeBtn = document.getElementById('skillsModalClose');
+    if (closeBtn && !closeBtn.dataset.bound) {
+        closeBtn.dataset.bound = '1';
+        closeBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            closeSkillsCategory();
+        });
     }
 }
 
@@ -3102,6 +3501,9 @@ async function loadSkills() {
 
         if (activeSkillsCategory && SKILL_CATEGORIES.includes(activeSkillsCategory)) {
             renderSkillsCategoryPanel(activeSkillsCategory, currentSkillsData);
+            if (isSkillsModalOpen()) {
+                openSkillsModalShell();
+            }
         } else {
             closeSkillsCategory();
         }
@@ -3115,7 +3517,7 @@ async function loadSkills() {
         if (grid) {
             grid.innerHTML = '<p class="loading" style="color: #ef4444;">Erreur lors du chargement des compétences.</p>';
         }
-        const panelGrid = document.getElementById('skillsCategoryPanelGrid');
+        const panelGrid = document.getElementById('skillsModalGrid');
         if (panelGrid) {
             panelGrid.innerHTML = '<p class="loading" style="color: #ef4444;">Erreur lors du chargement des compétences.</p>';
         }
@@ -3425,6 +3827,24 @@ function changeLanguage(lang) {
         }
     });
     
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(function (element) {
+        const key = element.getAttribute('data-i18n-placeholder');
+        if (!key) return;
+        const keys = key.split('.');
+        let value = translations[lang];
+        for (let i = 0; i < keys.length; i++) {
+            if (value && value[keys[i]]) {
+                value = value[keys[i]];
+            } else {
+                value = null;
+                break;
+            }
+        }
+        if (typeof value === 'string') {
+            element.placeholder = value;
+        }
+    });
+    
     // Mettre à jour l'indicateur de langue
     const currentLangSpan = document.getElementById('currentLang');
     if (currentLangSpan) {
@@ -3457,6 +3877,9 @@ function changeLanguage(lang) {
     });
     startHeroTypewriter(lang);
     updateNewsletterUiTexts();
+    if (typeof window.__updateBackToTopLabel === 'function') {
+        window.__updateBackToTopLabel();
+    }
 }
 
 /**
@@ -3546,6 +3969,8 @@ function initArticleAdmin() {
                 const imgStatus = document.getElementById('articleImageStatus');
                 if (imgFile) imgFile.value = '';
                 if (imgStatus) imgStatus.textContent = 'Choisissez un fichier image de couverture (optionnel).';
+                const articleDateEl = document.getElementById('articleDate');
+                if (articleDateEl) articleDateEl.value = new Date().toISOString().split('T')[0];
                 if (typeDirect) typeDirect.checked = true;
                 toggleArticleAdminMode();
                 const submitBtn = document.getElementById('articleSubmitBtn');
@@ -3618,6 +4043,10 @@ function initArticleAdmin() {
                 return;
             }
             const publishedAt = new Date().toISOString().split('T')[0];
+            const dateEl = document.getElementById('articleDate');
+            const dateFromForm = dateEl && dateEl.value ? String(dateEl.value).trim() : '';
+            const publicationDate = dateFromForm || publishedAt;
+            const isNewArticleSubmit = !(editingIndex !== undefined && editingIndex !== '');
             const article = {
                 title: title,
                 author: author,
@@ -3628,15 +4057,23 @@ function initArticleAdmin() {
                 link: externalLink,
                 type: articleType,
                 image: image,
-                date: publishedAt
+                date: publicationDate
             };
+            if (isNewArticleSubmit) {
+                article.publishedAt = new Date().toISOString();
+            }
             const next = currentArticlesData.slice();
             if (editingIndex !== undefined && editingIndex !== '') {
                 const idx = parseInt(editingIndex, 10);
                 const old = next[idx] || {};
                 article.slug = old.slug ? normalizeArticleSlug(old.slug) : article.slug;
                 if (!article.image && old.image) article.image = old.image;
-                if (old.date) article.date = old.date;
+                if (old.date && !dateFromForm) article.date = old.date;
+                if (old.publishedAt) article.publishedAt = old.publishedAt;
+                if (dateFromForm && dateFromForm !== old.date) {
+                    article.date = dateFromForm;
+                    delete article.publishedAt;
+                }
                 if (idx >= 0 && idx < next.length) next[idx] = article;
                 else next.push(article);
                 addArticleForm.dataset.editingIndex = '';
@@ -3766,6 +4203,8 @@ function getAdminArticleDraft() {
     const externalLink = (document.getElementById('articleLink') && document.getElementById('articleLink').value.trim()) || '';
     const externalDescription = (document.getElementById('articleExternalDescription') && document.getElementById('articleExternalDescription').value.trim()) || '';
     const isExternal = !!(document.getElementById('articleTypeExternal') && document.getElementById('articleTypeExternal').checked);
+    const dateEl = document.getElementById('articleDate');
+    const draftDate = dateEl && dateEl.value ? String(dateEl.value).trim() : new Date().toISOString().split('T')[0];
     return {
         title: title,
         author: author,
@@ -3775,7 +4214,7 @@ function getAdminArticleDraft() {
         type: isExternal ? 'external' : 'direct',
         link: isExternal ? externalLink : null,
         image: (window.__articleImageDataUrl && String(window.__articleImageDataUrl).trim()) ? String(window.__articleImageDataUrl).trim() : null,
-        date: new Date().toISOString().split('T')[0]
+        date: draftDate
     };
 }
 
@@ -3865,6 +4304,8 @@ function updateLocalArticlesList() {
             const a = currentArticlesData[index];
             if (!a) return;
             document.getElementById('articleTitle').value = a.title || '';
+            const articleDateInline = document.getElementById('articleDate');
+            if (articleDateInline) articleDateInline.value = a.date ? String(a.date).slice(0, 10) : '';
             document.getElementById('articleAuthor').value = a.author || '';
             setupArticleCategorySelect(a.category || '');
             document.getElementById('articleContent').value = a.content || '';
@@ -3923,6 +4364,7 @@ function initProjectAdmin() {
             if (addProjectForm) {
                 addProjectForm.dataset.editingIndex = '';
                 addProjectForm.reset();
+                resetProjectImageFormState();
                 const submitBtn = document.getElementById('projectSubmitBtn');
                 if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter le projet';
             }
@@ -3950,9 +4392,9 @@ function initProjectAdmin() {
             const title = document.getElementById('projectTitle').value;
             const description = document.getElementById('projectDescription').value;
             const contributions = document.getElementById('projectContributions').value.trim() || null;
-            const image = document.getElementById('projectImage').value.trim() || null;
+            const image = getProjectImageFromForm();
             const technologiesInput = document.getElementById('projectTechnologies').value;
-            const technologies = technologiesInput ? technologiesInput.split(',').map(t => t.trim()).filter(Boolean) : [];
+            const technologies = technologiesInput ? technologiesInput.split(',').map(function (t) { return sanitizeTechLabel(t); }).filter(Boolean) : [];
             const github = document.getElementById('projectGithub').value.trim() || null;
             const demo = document.getElementById('projectDemo').value.trim() || null;
             const about = document.getElementById('projectAbout').value.trim() || null;
@@ -3966,12 +4408,14 @@ function initProjectAdmin() {
                 else next.push(project);
                 addProjectForm.dataset.editingIndex = '';
                 addProjectForm.reset();
+                resetProjectImageFormState();
                 const submitBtn = document.getElementById('projectSubmitBtn');
                 if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter le projet';
                 showToast('Projet mis à jour !', 'success');
             } else {
                 next.unshift(project);
                 addProjectForm.reset();
+                resetProjectImageFormState();
                 showToast('Projet ajouté avec succès !', 'success');
             }
             setCurrentProjectsDataset(next);
@@ -4019,7 +4463,7 @@ function updateLocalProjectsList() {
     localProjectsList.innerHTML = projects.map((project, index) => `
         <div class="admin-article-item admin-project-item">
             <div class="admin-article-info admin-project-info">
-                <strong>${project.title}</strong>
+                <strong>${escapeHtml(resolveProjectTitle(project))}</strong>
                 <p>${project.description}</p>
                 <small>${project.technologies && project.technologies.length ? project.technologies.join(', ') : 'Aucune technologie'}</small>
             </div>
@@ -4041,10 +4485,10 @@ function updateLocalProjectsList() {
             const index = parseInt(this.getAttribute('data-index'), 10);
             const p = currentProjectsData[index];
             if (!p) return;
-            document.getElementById('projectTitle').value = p.title || '';
+            document.getElementById('projectTitle').value = p.title || resolveProjectTitle(p) || '';
             document.getElementById('projectDescription').value = p.description || '';
             document.getElementById('projectContributions').value = p.contributions || '';
-            document.getElementById('projectImage').value = p.image || '';
+            loadProjectImageIntoForm(p.image || '');
             document.getElementById('projectTechnologies').value = (p.technologies && p.technologies.length) ? p.technologies.join(', ') : '';
             document.getElementById('projectGithub').value = p.github || '';
             document.getElementById('projectDemo').value = p.demo || '';
@@ -4279,10 +4723,10 @@ function openQuickEditProject(index) {
     if (!adminPanel || !form || !currentProjectsData[index]) return;
     ensureProjectsEditableSnapshot();
     const p = currentProjectsData[index];
-    document.getElementById('projectTitle').value = p.title || '';
+    document.getElementById('projectTitle').value = p.title || resolveProjectTitle(p) || '';
     document.getElementById('projectDescription').value = p.description || '';
     document.getElementById('projectContributions').value = p.contributions || '';
-    document.getElementById('projectImage').value = p.image || '';
+    loadProjectImageIntoForm(p.image || '');
     document.getElementById('projectTechnologies').value = (p.technologies && p.technologies.length) ? p.technologies.join(', ') : '';
     document.getElementById('projectGithub').value = p.github || '';
     document.getElementById('projectDemo').value = p.demo || '';
@@ -4302,6 +4746,8 @@ function openQuickEditArticle(index) {
     ensureArticlesEditableSnapshot();
     const a = currentArticlesData[index];
     document.getElementById('articleTitle').value = a.title || '';
+    const articleDateEl = document.getElementById('articleDate');
+    if (articleDateEl) articleDateEl.value = a.date ? String(a.date).slice(0, 10) : '';
     document.getElementById('articleAuthor').value = a.author || '';
     setupArticleCategorySelect(a.category || '');
     document.getElementById('articleContent').value = a.content || '';
