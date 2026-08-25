@@ -25,6 +25,10 @@
       ],
       "downloadCv": "Télécharger le CV"
     },
+    "impact": {
+      "title": "Impact en chiffres",
+      "intro": "Contributions mesurables au sein de l'écosystème Cardano et Web3."
+    },
     "about": {
       "title": "Quelque chose sur moi",
       "envLead": "Diplômé en Environnement et Développement durable, passionné par le climat et les grands enjeux environnementaux.",
@@ -212,6 +216,10 @@
         "Stakepool Operator & Manager (Safrochain)"
       ],
       "downloadCv": "Download Resume"
+    },
+    "impact": {
+      "title": "Impact in Numbers",
+      "intro": "Measurable contributions across the Cardano and Web3 ecosystem."
     },
     "about": {
       "title": "Something About Me",

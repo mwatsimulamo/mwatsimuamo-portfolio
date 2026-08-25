@@ -11,7 +11,7 @@ create table if not exists public.portfolio_content (
 );
 
 comment on table public.portfolio_content is
-  'Une ligne par clé : projects | articles | experiences | skills (body = tableau ou objet JSON)';
+  'Une ligne par clé : projects | articles | experiences | skills | impact (body = tableau ou objet JSON)';
 
 alter table public.portfolio_content enable row level security;
 

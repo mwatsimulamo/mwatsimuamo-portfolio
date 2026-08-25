@@ -5,6 +5,18 @@
 (function () {
     var sbClient = null;
     var INLINE_IMAGE_BUCKET = 'portfolio-inline-images';
+    var bodyCache = new Map();
+    var bodyInflight = new Map();
+
+    window.invalidatePortfolioBodyCache = function (contentKey) {
+        if (contentKey) {
+            bodyCache.delete(contentKey);
+            bodyInflight.delete(contentKey);
+            return;
+        }
+        bodyCache.clear();
+        bodyInflight.clear();
+    };
 
     function publishAuthState(session) {
         window.__portfolioSupabaseSession = session || null;
@@ -30,15 +42,40 @@
     }
 
     window.fetchPortfolioBody = async function (contentKey) {
+        var key = String(contentKey || '').trim();
+        if (!key) return null;
+        if (bodyCache.has(key)) return bodyCache.get(key);
+
         var client = getClient();
         if (!client) return null;
-        var res = await client.from('portfolio_content').select('body').eq('content_key', contentKey).maybeSingle();
-        if (res.error) {
-            console.warn('[Supabase]', res.error.message);
-            return null;
+
+        if (bodyInflight.has(key)) return bodyInflight.get(key);
+
+        var fetchPromise = client.from('portfolio_content')
+            .select('body')
+            .eq('content_key', key)
+            .maybeSingle()
+            .then(function (res) {
+                if (res.error) {
+                    console.warn('[Supabase]', res.error.message);
+                    return null;
+                }
+                if (!res.data || res.data.body === undefined || res.data.body === null) return null;
+                return res.data.body;
+            })
+            .catch(function (err) {
+                console.warn('[Supabase]', err && err.message ? err.message : err);
+                return null;
+            });
+
+        bodyInflight.set(key, fetchPromise);
+        try {
+            var body = await fetchPromise;
+            if (body !== undefined) bodyCache.set(key, body);
+            return body;
+        } finally {
+            bodyInflight.delete(key);
         }
-        if (!res.data || res.data.body === undefined || res.data.body === null) return null;
-        return res.data.body;
     };
 
     window.persistPortfolioContentToSupabase = async function (contentKey, body) {
@@ -53,6 +90,7 @@
         };
         var ins = await client.from('portfolio_content').upsert(row, { onConflict: 'content_key' });
         if (ins.error) return { ok: false, reason: ins.error.message };
+        window.invalidatePortfolioBodyCache(String(contentKey || '').trim());
         return { ok: true };
     };
 
@@ -133,7 +171,9 @@
             password: String(password || '')
         });
         if (out.error) return { ok: false, reason: out.error.message };
-        return { ok: true, session: out.data && out.data.session ? out.data.session : null };
+        var session = out.data && out.data.session ? out.data.session : null;
+        publishAuthState(session);
+        return { ok: true, session: session };
     };
 
     window.subscribeNewsletterEmail = async function (email, lang) {
@@ -188,6 +228,20 @@
     };
 
     var sbBarReady = false;
+    window.__portfolioSupabaseAuthReady = false;
+
+    function markAuthReady(session) {
+        if (window.__portfolioSupabaseAuthReady) return;
+        window.__portfolioSupabaseAuthReady = true;
+        try {
+            window.dispatchEvent(new CustomEvent('portfolio-supabase-auth-ready', {
+                detail: { session: session || null, authenticated: !!session }
+            }));
+        } catch (_err) {
+            // ignore
+        }
+    }
+
     window.initSupabasePortfolioBar = function () {
         if (sbBarReady) return;
         sbBarReady = true;
@@ -224,11 +278,14 @@
         if (!client) {
             publishAuthState(null);
             setStatus('Supabase non configuré');
+            markAuthReady(null);
             return;
         }
 
         client.auth.getSession().then(function (res) {
-            refreshAuthUi(res.data && res.data.session);
+            var session = res.data && res.data.session ? res.data.session : null;
+            refreshAuthUi(session);
+            markAuthReady(session);
         });
 
         client.auth.onAuthStateChange(function (_event, session) {

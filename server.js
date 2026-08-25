@@ -37,7 +37,11 @@ const server = http.createServer((req, res) => {
     }
 
     // Décoder l'URL pour gérer les espaces et caractères spéciaux
-    let filePath = decodeURIComponent('.' + req.url);
+    let urlPath = decodeURIComponent(req.url.split('?')[0]);
+    if (urlPath === '/admin' || urlPath === '/admin/') {
+        urlPath = '/admin.html';
+    }
+    let filePath = decodeURIComponent('.' + urlPath);
     if (filePath === './') {
         filePath = './index.html';
     }
@@ -77,10 +81,15 @@ const server = http.createServer((req, res) => {
                 res.end(`Erreur serveur: ${error.code}`, 'utf-8');
             }
         } else {
-            res.writeHead(200, { 
+            const responseHeaders = {
                 'Content-Type': contentType,
                 'Access-Control-Allow-Origin': '*'
-            });
+            };
+            if (urlPath === '/admin.html' || urlPath === '/admin') {
+                responseHeaders['X-Robots-Tag'] = 'noindex, nofollow';
+                responseHeaders['Cache-Control'] = 'no-store';
+            }
+            res.writeHead(200, responseHeaders);
             res.end(content, 'utf-8');
         }
     });

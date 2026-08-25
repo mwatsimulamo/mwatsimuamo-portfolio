@@ -1,9 +1,19 @@
 [
   {
+    "title": "Débuter avec Cardano : les ressources essentielles pour trouver son chemin dans l'écosystème",
+    "description": "Guide des ressources essentielles pour débuter dans l'écosystème Cardano.",
+    "link": "https://forum.cardano.org/t/debuter-avec-cardano-les-ressources-essentielles-pour-trouver-son-chemin-dans-l-ecosysteme/156437",
+    "date": "2026-02-10",
+    "is_featured": true,
+    "display_order": 1
+  },
+  {
     "title": "Get Started with Cardano: A Guide to Essential Resources",
     "description": "The most useful tools and platforms to get started in the Cardano ecosystem.",
     "link": "https://forum.cardano.org/t/get-started-with-cardano-a-guide-to-essential-resources/152995/6",
-    "date": "2026-02-04"
+    "date": "2026-02-04",
+    "is_featured": true,
+    "display_order": 2
   },
   {
     "title": "Understanding Cardano Through Its Five Eras",
@@ -20,14 +30,26 @@
   {
     "title": "Transactions Blockchain : Cardano eUTXO, l'avantage sur Bitcoin et Ethereum",
     "description": "Why eUTXO and Cardano's model matter for reliability and understanding blockchains.",
-    "link": "https://forum.cardano.org/t/article-pourquoi-le-modele-eutxo-de-cardano-est-une-revolution-comparaison-bitcoin-ethereum/152765/3",
-    "date": "2026-01-23"
+    "link": "https://eightblock.dev/articles/transactions-blockchain-cardano-eutxo-l-avantage-sur-bitcoin-et-ethereum",
+    "date": "2026-01-23",
+    "is_featured": true,
+    "display_order": 3
+  },
+  {
+    "title": "Cardano Governance – Fairness or Concentration of Power?",
+    "description": "Open discussion on Cardano governance, fairness and power concentration.",
+    "link": "https://forum.cardano.org/t/cardano-governance-fairness-or-concentration-of-power-open-to-discussion/153316",
+    "date": "2026-01-24",
+    "is_featured": true,
+    "display_order": 4
   },
   {
     "title": "Marlowe: The Easiest Gateway to Cardano Smart Contracts",
     "description": "A practical, low-barrier way to create smart contracts on Cardano.",
     "link": "https://forum.cardano.org/t/marlowe-the-easiest-gateway-to-cardano-smart-contracts/152670",
-    "date": "2026-01-20"
+    "date": "2026-01-20",
+    "is_featured": true,
+    "display_order": 5
   },
   {
     "title": "Real-World Assets and Tokenization: Bringing the Tangible World On-Chain",

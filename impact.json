@@ -1,0 +1,82 @@
+[
+  {
+    "id": "impact-onboarded",
+    "value": "300+",
+    "label": "People reached through Cardano & Web3 onboarding",
+    "display_order": 1,
+    "is_visible": true,
+    "is_featured": true,
+    "created_at": "2026-08-25T00:00:00.000Z",
+    "updated_at": "2026-08-25T00:00:00.000Z"
+  },
+  {
+    "id": "impact-articles",
+    "value": "30+",
+    "label": "Cardano & Web3 articles published",
+    "display_order": 2,
+    "is_visible": true,
+    "is_featured": true,
+    "created_at": "2026-08-25T00:00:00.000Z",
+    "updated_at": "2026-08-25T00:00:00.000Z"
+  },
+  {
+    "id": "impact-proposals",
+    "value": "350+",
+    "label": "Catalyst proposals reviewed",
+    "display_order": 3,
+    "is_visible": true,
+    "is_featured": true,
+    "created_at": "2026-08-25T00:00:00.000Z",
+    "updated_at": "2026-08-25T00:00:00.000Z"
+  },
+  {
+    "id": "impact-milestones",
+    "value": "75+",
+    "label": "Catalyst milestones reviewed",
+    "display_order": 4,
+    "is_visible": true,
+    "is_featured": true,
+    "created_at": "2026-08-25T00:00:00.000Z",
+    "updated_at": "2026-08-25T00:00:00.000Z"
+  },
+  {
+    "id": "impact-events-hosted",
+    "value": "5+",
+    "label": "Events Hosted",
+    "display_order": 5,
+    "is_visible": true,
+    "is_featured": false,
+    "created_at": "2026-08-25T00:00:00.000Z",
+    "updated_at": "2026-08-25T00:00:00.000Z"
+  },
+  {
+    "id": "impact-events-speaker",
+    "value": "10+",
+    "label": "Co-hosted / Speaker",
+    "display_order": 6,
+    "is_visible": true,
+    "is_featured": false,
+    "created_at": "2026-08-25T00:00:00.000Z",
+    "updated_at": "2026-08-25T00:00:00.000Z"
+  },
+  {
+    "id": "impact-cardano-projects",
+    "value": "3",
+    "label": "Cardano Projects",
+    "display_order": 7,
+    "is_visible": true,
+    "is_featured": false,
+    "created_at": "2026-08-25T00:00:00.000Z",
+    "updated_at": "2026-08-25T00:00:00.000Z"
+  },
+  {
+    "id": "impact-web2-projects",
+    "value": "3",
+    "label": "Web2 Projects",
+    "display_order": 8,
+    "is_visible": true,
+    "is_featured": false,
+    "created_at": "2026-08-25T00:00:00.000Z",
+    "updated_at": "2026-08-25T00:00:00.000Z"
+  }
+]

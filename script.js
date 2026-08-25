@@ -34,6 +34,7 @@ const FORMSPREE_FORM_ID = 'mjgearjz';
 
 /** Nombre d'articles et d'expériences affichés par page (pagination). */
 const ARTICLES_PER_PAGE = 8;
+const MAX_FEATURED_ARTICLES = 5;
 const EXPERIENCES_PER_PAGE = 4;
 const ARTICLE_CATEGORIES = [
     'Web3',
@@ -66,12 +67,19 @@ let currentSkillsData = {
 let currentProjectsData = [];
 let currentArticlesData = [];
 let currentExperiencesData = [];
+let currentImpactData = [];
 const articleFilterState = { query: '', category: '' };
+let articleSearchDebounceTimer = null;
+let articlesLoadInflight = null;
 let supabaseAdminAuthenticated = false;
 let articleReaderReturnFocus = null;
 let currentReaderArticleSlug = null;
 const ARTICLE_ENGAGEMENT_STORAGE_KEY = 'portfolio-article-engagement';
 const articleEngagementCache = {};
+
+function isAdminPage() {
+    return !!(document.body && document.body.dataset.page === 'admin');
+}
 
 // ============================================
 // TOAST NOTIFICATIONS
@@ -425,6 +433,7 @@ function showAdminSupabaseModal() {
         function closeModal() {
             overlay.classList.remove('admin-modal--open');
             overlay.setAttribute('aria-hidden', 'true');
+            document.body.style.overflow = '';
             emailInput.value = '';
             input.value = '';
             setPasswordVisibility(false);
@@ -537,6 +546,7 @@ function showAdminLogoutConfirm() {
  * Affiche ou masque l'interface d'administration selon la session
  */
 function setAdminUIVisibility(isAdmin) {
+    if (!isAdminPage()) return;
     const adminOnly = document.querySelectorAll('.admin-only');
     adminOnly.forEach(el => {
         el.style.display = isAdmin ? '' : 'none';
@@ -545,7 +555,19 @@ function setAdminUIVisibility(isAdmin) {
 
 function openAdminUnlockFlow() {
     if (supabaseAdminAuthenticated) {
-        showToast('Mode admin déjà actif.', 'info');
+        if (isAdminPage() && typeof window.showAdminDashboard === 'function') {
+            window.showAdminDashboard();
+        } else {
+            showToast('Mode admin déjà actif.', 'info');
+        }
+        return;
+    }
+    if (isAdminPage()) {
+        if (typeof window.hideAdminDashboard === 'function') {
+            window.hideAdminDashboard();
+        }
+        var emailEl = document.getElementById('adminInlineEmail');
+        if (emailEl) emailEl.focus();
         return;
     }
     showAdminSupabaseModal().then(async function (credentials) {
@@ -563,6 +585,9 @@ function openAdminUnlockFlow() {
             showToast((out && out.reason) ? out.reason : 'Connexion impossible.', 'info');
             return;
         }
+        if (out.session) {
+            setAdminFromSupabaseSession(out.session);
+        }
         showToast('Mode admin activé.', 'success');
     });
 }
@@ -574,9 +599,14 @@ function logoutAdminSession() {
     const adminPanel = document.getElementById('adminPanel');
     const adminProjectPanel = document.getElementById('adminProjectPanel');
     const adminExperiencePanel = document.getElementById('adminExperiencePanel');
-    if (adminPanel) adminPanel.style.display = 'none';
-    if (adminProjectPanel) adminProjectPanel.style.display = 'none';
-    if (adminExperiencePanel) adminExperiencePanel.style.display = 'none';
+    const adminSkillsPanel = document.getElementById('adminSkillsPanel');
+    if (adminPanel && !isAdminPage()) adminPanel.style.display = 'none';
+    if (adminProjectPanel && !isAdminPage()) adminProjectPanel.style.display = 'none';
+    if (adminExperiencePanel && !isAdminPage()) adminExperiencePanel.style.display = 'none';
+    if (adminSkillsPanel && !isAdminPage()) adminSkillsPanel.style.display = 'none';
+    if (typeof window.hideAdminDashboard === 'function') {
+        window.hideAdminDashboard();
+    }
     if (typeof window.portfolioSbSignOutAll === 'function') {
         window.portfolioSbSignOutAll();
     }
@@ -668,10 +698,12 @@ function initBackToTop() {
 }
 
 function refreshAdminOnlyVisibility() {
+    if (!isAdminPage()) return;
     setAdminUIVisibility(!!supabaseAdminAuthenticated);
 }
 
 function setSupabaseStripVisibility(visible) {
+    if (!isAdminPage()) return;
     const strip = document.getElementById('supabaseAdminStrip');
     if (!strip) return;
     strip.style.display = 'none';
@@ -680,15 +712,22 @@ function setSupabaseStripVisibility(visible) {
 function setAdminFromSupabaseSession(session) {
     supabaseAdminAuthenticated = !!session;
     refreshAdminOnlyVisibility();
+    if (isAdminPage()) {
+        if (session && typeof window.showAdminDashboard === 'function') {
+            window.showAdminDashboard();
+        } else if (!session && typeof window.hideAdminDashboard === 'function') {
+            window.hideAdminDashboard();
+        }
+    }
 }
 
 /**
- * Initialise la protection : masque les boutons admin sauf si déjà authentifié
+ * Initialise la protection admin (page /admin uniquement)
  */
 function initAdminGate() {
+    if (!isAdminPage()) return;
     setAdminUIVisibility(!!supabaseAdminAuthenticated);
     setSupabaseStripVisibility(false);
-    initAdminSecretAccess();
 
     if (window.__portfolioSupabaseSession) {
         setAdminFromSupabaseSession(window.__portfolioSupabaseSession);
@@ -751,8 +790,32 @@ function initThemeToggle() {
 // INITIALISATION
 // ============================================
 document.addEventListener('DOMContentLoaded', function() {
+    if (isAdminPage()) {
+        if (typeof window.initSupabasePortfolioBar === 'function') {
+            window.initSupabasePortfolioBar();
+        }
+        initAdminGate();
+        initArticleAdmin();
+        initProjectAdmin();
+        initExperienceAdmin();
+        initSkillsAdmin();
+        initImpactAdmin();
+        initInlineAdminQuickEdit();
+        initArticleImageTools();
+        initProjectImageTools();
+        initDescriptionToolbars();
+        loadProjects();
+        loadExperiences();
+        loadArticles();
+        loadSkills();
+        loadImpact();
+        if (typeof window.initAdminPage === 'function') {
+            window.initAdminPage();
+        }
+        return;
+    }
+
     initThemeToggle();
-    initAdminGate();
     initBackToTop();
     initProjectDescriptionModal();
     initArticleReaderModal();
@@ -764,6 +827,7 @@ document.addEventListener('DOMContentLoaded', function() {
     loadExperiences();
     loadArticles();
     loadSkills();
+    loadImpact();
     initSkillsHub();
     initContactForm();
     initNewsletterForm();
@@ -772,17 +836,6 @@ document.addEventListener('DOMContentLoaded', function() {
     initScrollAnimations();
     initPortfolioBackground();
     initLanguageSelector();
-    initArticleAdmin();
-    initProjectAdmin();
-    initExperienceAdmin();
-    initSkillsAdmin();
-    initInlineAdminQuickEdit();
-    initArticleImageTools();
-    initProjectImageTools();
-    initDescriptionToolbars();
-    if (typeof window.initSupabasePortfolioBar === 'function') {
-        window.initSupabasePortfolioBar();
-    }
 
     if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(function() {
@@ -1030,15 +1083,34 @@ function mergeProjectsListsPreferLocal(local, remote) {
     return Array.from(map.values());
 }
 
-async function mergeArticlesFromSources() {
-    let fromFile = [];
+async function fetchArticlesSeedFile() {
     try {
         const response = await fetch('articles.json');
-        if (response.ok) fromFile = await response.json();
+        if (response.ok) return await response.json();
     } catch (e) {
         /* ignore */
     }
-    return mergeArticleListsPreferLocal(getLocalArticles(), Array.isArray(fromFile) ? fromFile : []);
+    return [];
+}
+
+async function resolveArticlesFromAllSources() {
+    const remotePromise = (typeof window.fetchPortfolioBody === 'function')
+        ? window.fetchPortfolioBody('articles').catch(function (e) {
+            console.warn('Lecture Supabase articles:', e);
+            return null;
+        })
+        : Promise.resolve(null);
+    const [remote, file] = await Promise.all([remotePromise, fetchArticlesSeedFile()]);
+    const hasRemote = Array.isArray(remote) && remote.length > 0;
+    return resolveArticlesDataset({
+        remote: remote,
+        file: Array.isArray(file) ? file : [],
+        local: hasRemote ? [] : getLocalArticles()
+    });
+}
+
+async function mergeArticlesFromSources() {
+    return resolveArticlesFromAllSources();
 }
 
 async function mergeExperiencesFromSources() {
@@ -1078,10 +1150,14 @@ async function getPortfolioBodyForPersist(contentKey) {
     if (contentKey === 'skills' && currentSkillsData) {
         return cloneSkillsData(currentSkillsData);
     }
+    if (contentKey === 'impact' && Array.isArray(currentImpactData)) {
+        return currentImpactData.map(function (m) { return Object.assign({}, m); });
+    }
     if (contentKey === 'projects') return mergeProjectsFromSources();
     if (contentKey === 'articles') return mergeArticlesFromSources();
     if (contentKey === 'experiences') return mergeExperiencesFromSources();
     if (contentKey === 'skills') return mergeSkillsFromSources();
+    if (contentKey === 'impact') return mergeImpactFromSources();
     return null;
 }
 
@@ -1114,14 +1190,103 @@ function normalizeArticleRecord(article) {
     if (!clone.content && bodyText) clone.content = bodyText;
     if (!clone.type) clone.type = bodyText ? 'direct' : 'external';
     clone.category = normalizeArticleCategory(clone.category);
+    clone.is_featured = !!clone.is_featured;
+    if (clone.is_featured && Number.isFinite(Number(clone.display_order))) {
+        clone.display_order = Number(clone.display_order);
+    } else if (!clone.is_featured) {
+        delete clone.display_order;
+    }
     return clone;
 }
 
-function setCurrentArticlesDataset(articles) {
-    currentArticlesData = (Array.isArray(articles) ? articles : [])
-        .map(normalizeArticleRecord)
-        .sort(sortArticlesByPublicationDateDesc);
-    syncArticlesLocalFromCurrent();
+function countFeaturedArticles(articles) {
+    return (Array.isArray(articles) ? articles : []).filter(function (a) {
+        return a && a.is_featured;
+    }).length;
+}
+
+function getFeaturedArticlesSorted(articles) {
+    return (Array.isArray(articles) ? articles : [])
+        .filter(function (a) { return a && a.is_featured; })
+        .sort(function (a, b) {
+            const ao = Number(a.display_order) || 999;
+            const bo = Number(b.display_order) || 999;
+            if (ao !== bo) return ao - bo;
+            return sortArticlesByPublicationDateDesc(a, b);
+        });
+}
+
+function normalizeFeaturedDisplayOrders(articles) {
+    getFeaturedArticlesSorted(articles).forEach(function (article, index) {
+        article.display_order = index + 1;
+    });
+}
+
+function sortArticlesForDisplay(a, b) {
+    const aFeatured = !!(a && a.is_featured);
+    const bFeatured = !!(b && b.is_featured);
+    if (aFeatured !== bFeatured) return aFeatured ? -1 : 1;
+    if (aFeatured && bFeatured) {
+        const ao = Number(a.display_order) || 999;
+        const bo = Number(b.display_order) || 999;
+        if (ao !== bo) return ao - bo;
+    }
+    return sortArticlesByPublicationDateDesc(a, b);
+}
+
+function toggleArticleFeaturedAtIndex(articles, index) {
+    const next = (Array.isArray(articles) ? articles : []).slice();
+    const article = next[index];
+    if (!article) return { articles: next, blocked: false };
+    if (!article.is_featured && countFeaturedArticles(next) >= MAX_FEATURED_ARTICLES) {
+        return { articles: next, blocked: true };
+    }
+    article.is_featured = !article.is_featured;
+    if (article.is_featured) {
+        const maxOrder = getFeaturedArticlesSorted(next).reduce(function (max, item) {
+            return Math.max(max, Number(item.display_order) || 0);
+        }, 0);
+        article.display_order = maxOrder + 1;
+    } else {
+        delete article.display_order;
+        normalizeFeaturedDisplayOrders(next);
+    }
+    return { articles: next, blocked: false };
+}
+
+function moveFeaturedArticleAtIndex(articles, index, direction) {
+    const next = (Array.isArray(articles) ? articles : []).slice();
+    const article = next[index];
+    if (!article || !article.is_featured) return next;
+    const featured = getFeaturedArticlesSorted(next);
+    const articleKey = getArticleDedupKey(article);
+    const pos = featured.findIndex(function (a) {
+        return getArticleDedupKey(a) === articleKey;
+    });
+    if (pos < 0) return next;
+    const swapPos = direction === 'up' ? pos - 1 : pos + 1;
+    if (swapPos < 0 || swapPos >= featured.length) return next;
+    const orderA = Number(featured[pos].display_order) || (pos + 1);
+    const orderB = Number(featured[swapPos].display_order) || (swapPos + 1);
+    const keyA = getArticleDedupKey(featured[pos]);
+    const keyB = getArticleDedupKey(featured[swapPos]);
+    next.forEach(function (item) {
+        const key = getArticleDedupKey(item);
+        if (key === keyA) item.display_order = orderB;
+        if (key === keyB) item.display_order = orderA;
+    });
+    return next;
+}
+
+function setCurrentArticlesDataset(articles, options) {
+    const opts = options || {};
+    const deduped = dedupeArticlesByKey(Array.isArray(articles) ? articles : []);
+    const normalized = deduped.map(normalizeArticleRecord);
+    normalizeFeaturedDisplayOrders(normalized);
+    currentArticlesData = normalized.sort(sortArticlesForDisplay);
+    if (opts.syncCache !== false) {
+        syncArticlesLocalFromCurrent();
+    }
 }
 
 function setCurrentProjectsDataset(projects) {
@@ -1156,8 +1321,12 @@ async function notifySupabasePortfolioPersist(contentKey) {
         if (!body) return { ok: false, reason: 'no_body' };
         const res = await window.persistPortfolioContentToSupabase(contentKey, body);
         if (!res) return { ok: false, reason: 'no_response' };
-        if (res.ok) showToast('Synchronisé sur Supabase.', 'success');
-        else if (res.reason === 'no_session') {
+        if (res.ok) {
+            if (typeof window.invalidatePortfolioBodyCache === 'function') {
+                window.invalidatePortfolioBodyCache(contentKey);
+            }
+            showToast('Synchronisé sur Supabase.', 'success');
+        } else if (res.reason === 'no_session') {
             showToast('Session Supabase expirée. Reconnectez-vous via Mode admin.', 'info');
         } else if (res.reason !== 'no_client') {
             showToast('Supabase : ' + res.reason, 'info');
@@ -1176,12 +1345,7 @@ async function notifySupabasePortfolioPersist(contentKey) {
  */
 async function loadProjects() {
     const projectsGrid = document.getElementById('projectsGrid');
-    
-    if (!projectsGrid) {
-        console.error('Élément projectsGrid non trouvé');
-        return;
-    }
-    
+
     try {
         let allProjects = [];
         let usedSupabase = false;
@@ -1212,21 +1376,31 @@ async function loadProjects() {
         
         if (allProjects.length === 0) {
             currentProjectsData = [];
-            const noProjectsText = (translations[currentLang] && translations[currentLang].projects && translations[currentLang].projects.noProjects) 
-                ? translations[currentLang].projects.noProjects 
-                : 'Aucun projet disponible pour le moment.';
-            projectsGrid.innerHTML = `<p class="loading">${noProjectsText}</p>`;
+            if (projectsGrid) {
+                const noProjectsText = (translations[currentLang] && translations[currentLang].projects && translations[currentLang].projects.noProjects)
+                    ? translations[currentLang].projects.noProjects
+                    : 'Aucun projet disponible pour le moment.';
+                projectsGrid.innerHTML = `<p class="loading">${noProjectsText}</p>`;
+            }
+            if (isAdminPage() && typeof updateLocalProjectsList === 'function') {
+                updateLocalProjectsList();
+            }
             return;
         }
-        
+
         const deduped = mergeProjectsListsPreferLocal([], allProjects);
         currentProjectsData = deduped.map(function (p) { return { ...p }; });
-        projectsGrid.innerHTML = '';
-        deduped.forEach(function(project, index) {
-            const projectCard = createProjectCard(project, index);
-            projectsGrid.appendChild(projectCard);
-        });
-        refreshAdminOnlyVisibility();
+        if (projectsGrid) {
+            projectsGrid.innerHTML = '';
+            deduped.forEach(function(project, index) {
+                const projectCard = createProjectCard(project, index);
+                projectsGrid.appendChild(projectCard);
+            });
+            refreshAdminOnlyVisibility();
+        }
+        if (isAdminPage() && typeof updateLocalProjectsList === 'function') {
+            updateLocalProjectsList();
+        }
         
     } catch (error) {
         console.error('Erreur lors du chargement des projets:', error);
@@ -1483,7 +1657,7 @@ function getArticleEngagement(slug) {
 }
 
 function isAdminUnlocked() {
-    return !!supabaseAdminAuthenticated;
+    return isAdminPage() && !!supabaseAdminAuthenticated;
 }
 
 async function fetchArticleEngagement(slug) {
@@ -2030,7 +2204,7 @@ function createProjectCard(project, projectIndex) {
             ${footerHTML}
         </div>
     `;
-    if (Number.isFinite(projectIndex)) {
+    if (Number.isFinite(projectIndex) && isAdminPage()) {
         card.insertAdjacentHTML('beforeend', `
             <button type="button" class="inline-edit-btn admin-only" data-entity="project" data-index="${projectIndex}" style="display:none;" title="Modifier">
                 <i class="fas fa-pen"></i>
@@ -2127,7 +2301,6 @@ function renderExperiencesPage(page) {
  */
 async function loadExperiences() {
     const listEl = document.getElementById('experiencesList');
-    if (!listEl) return;
     try {
         let all = [];
         let usedSupabase = false;
@@ -2155,21 +2328,31 @@ async function loadExperiences() {
         }
         if (all.length === 0) {
             currentExperiencesData = [];
-            const msg = (translations[currentLang] && translations[currentLang].experiences && translations[currentLang].experiences.noExperiences)
-                ? translations[currentLang].experiences.noExperiences
-                : 'Aucune expérience renseignée pour le moment.';
-            listEl.innerHTML = `<p class="loading">${msg}</p>`;
-            listEl._allData = null;
+            if (listEl) {
+                const msg = (translations[currentLang] && translations[currentLang].experiences && translations[currentLang].experiences.noExperiences)
+                    ? translations[currentLang].experiences.noExperiences
+                    : 'Aucune expérience renseignée pour le moment.';
+                listEl.innerHTML = `<p class="loading">${msg}</p>`;
+                listEl._allData = null;
+            }
+            if (isAdminPage() && typeof updateLocalExperiencesList === 'function') {
+                updateLocalExperiencesList();
+            }
             return;
         }
         const deduped = mergeExperiencesListsPreferLocal([], all);
         currentExperiencesData = deduped.map(function (e) { return { ...e }; });
-        listEl._allData = deduped;
-        renderExperiencesPage(1);
-        refreshAdminOnlyVisibility();
+        if (listEl) {
+            listEl._allData = deduped;
+            renderExperiencesPage(1);
+            refreshAdminOnlyVisibility();
+        }
+        if (isAdminPage() && typeof updateLocalExperiencesList === 'function') {
+            updateLocalExperiencesList();
+        }
     } catch (err) {
         console.error('Erreur chargement expériences:', err);
-        listEl.innerHTML = '<p class="loading">Erreur lors du chargement des expériences.</p>';
+        if (listEl) listEl.innerHTML = '<p class="loading">Erreur lors du chargement des expériences.</p>';
     }
 }
 
@@ -2352,7 +2535,7 @@ function createExperienceItem(exp, expIndex) {
         });
     }
 
-    if (Number.isFinite(expIndex)) {
+    if (Number.isFinite(expIndex) && isAdminPage()) {
         item.insertAdjacentHTML('beforeend', `
             <button type="button" class="inline-edit-btn admin-only" data-entity="experience" data-index="${expIndex}" style="display:none;" title="Modifier">
                 <i class="fas fa-pen"></i>
@@ -2438,66 +2621,105 @@ function renderArticlesPage(page) {
 }
 
 /**
- * Charge les articles depuis articles.json et localStorage, puis affiche la page 1
+ * Affiche les articles déjà en mémoire (sans requête réseau).
  */
-async function loadArticles() {
+function refreshArticlesUiFromCurrentData() {
     const articlesList = document.getElementById('articlesList');
-    if (!articlesList) {
-        console.error('Élément articlesList non trouvé');
-        return;
+    if (articlesList && Array.isArray(currentArticlesData)) {
+        articlesList._allData = currentArticlesData;
+        buildArticleCategoryFilter(currentArticlesData, true);
+        const page = parseInt(articlesList.dataset.currentPage, 10) || 1;
+        applyArticleFiltersAndRender(page);
+        refreshAdminOnlyVisibility();
     }
+    if (isAdminPage() && typeof updateLocalArticlesList === 'function') {
+        updateLocalArticlesList();
+    }
+}
+
+/**
+ * Affiche le cache local immédiatement (stale-while-revalidate), sans écraser Supabase ensuite.
+ */
+function paintArticlesFromLocalCache() {
+    const articlesList = document.getElementById('articlesList');
+    if (!articlesList || articlesList.dataset.cachePainted === '1') return false;
+    const cached = getLocalArticles();
+    if (!Array.isArray(cached) || cached.length === 0) return false;
+    setCurrentArticlesDataset(cached, { syncCache: false });
+    articlesList._allData = currentArticlesData;
+    articlesList.dataset.cachePainted = '1';
+    buildArticleCategoryFilter(currentArticlesData, true);
+    applyArticleFiltersAndRender(1);
+    refreshAdminOnlyVisibility();
+    if (isAdminPage() && typeof updateLocalArticlesList === 'function') {
+        updateLocalArticlesList();
+    }
+    return true;
+}
+
+/**
+ * Charge les articles (Supabase > seed JSON > cache local) puis affiche la page 1
+ */
+async function loadArticles(options) {
+    if (articlesLoadInflight && !(options && options.force)) {
+        return articlesLoadInflight;
+    }
+    articlesLoadInflight = loadArticlesInternal(options).finally(function () {
+        articlesLoadInflight = null;
+    });
+    return articlesLoadInflight;
+}
+
+async function loadArticlesInternal(options) {
+    const opts = options || {};
+    const articlesList = document.getElementById('articlesList');
+    const onAdmin = isAdminPage();
+
+    if (!opts.skipCachePaint) {
+        paintArticlesFromLocalCache();
+    }
+
     try {
-        let allArticles = [];
-        let usedSupabase = false;
-        if (typeof window.fetchPortfolioBody === 'function') {
-            try {
-                const remote = await window.fetchPortfolioBody('articles');
-                if (Array.isArray(remote) && remote.length > 0) {
-                    allArticles = mergeArticleListsPreferLocal(getLocalArticles(), remote);
-                    usedSupabase = true;
-                }
-            } catch (e) {
-                console.warn('Lecture Supabase articles:', e);
-            }
-        }
-        if (!usedSupabase) {
-            const response = await fetch('articles.json');
-            let jsonArticles = [];
-            if (response.ok) jsonArticles = await response.json();
-            const localArticles = getLocalArticles();
-            allArticles = mergeArticleListsPreferLocal(localArticles, jsonArticles);
-        }
+        const allArticles = await resolveArticlesFromAllSources();
 
         if (allArticles.length === 0) {
             currentArticlesData = [];
-            const noArticlesText = (translations[currentLang] && translations[currentLang].articles && translations[currentLang].articles.noArticles)
-                ? translations[currentLang].articles.noArticles
-                : 'Aucun article disponible pour le moment.';
-            articlesList.innerHTML = `<p class="loading">${noArticlesText}</p>`;
-            articlesList._allData = null;
+            if (articlesList) {
+                const noArticlesText = (translations[currentLang] && translations[currentLang].articles && translations[currentLang].articles.noArticles)
+                    ? translations[currentLang].articles.noArticles
+                    : 'Aucun article disponible pour le moment.';
+                articlesList.innerHTML = `<p class="loading">${noArticlesText}</p>`;
+                articlesList._allData = null;
+                articlesList._filteredData = null;
+                delete articlesList.dataset.cachePainted;
+            }
+            if (onAdmin && typeof updateLocalArticlesList === 'function') {
+                updateLocalArticlesList();
+            }
             return;
         }
-        currentArticlesData = allArticles.map(function (a) {
-            const clone = { ...a };
-            clone.slug = getArticleCanonicalSlug(clone);
-            const bodyText = getArticleInternalBody(clone);
-            if (!clone.content && bodyText) clone.content = bodyText;
-            if (!clone.type) clone.type = bodyText ? 'direct' : 'external';
-            clone.category = normalizeArticleCategory(clone.category);
-            return clone;
-        }).sort(sortArticlesByPublicationDateDesc);
-        articlesList._allData = currentArticlesData;
-        applyArticleFiltersAndRender(1);
-        refreshAdminOnlyVisibility();
-        tryOpenArticleFromUrl();
+        setCurrentArticlesDataset(allArticles, { syncCache: true });
+        if (articlesList) {
+            articlesList._allData = currentArticlesData;
+            articlesList.dataset.cachePainted = '1';
+            buildArticleCategoryFilter(currentArticlesData, true);
+            applyArticleFiltersAndRender(1);
+            refreshAdminOnlyVisibility();
+            tryOpenArticleFromUrl();
+        }
+        if (onAdmin && typeof updateLocalArticlesList === 'function') {
+            updateLocalArticlesList();
+        }
     } catch (error) {
         console.error('Erreur lors du chargement des articles:', error);
-        articlesList.innerHTML = `
-            <p class="loading" style="color: #ef4444;">
-                Erreur lors du chargement des articles. 
-                Vérifiez que le fichier articles.json existe et est valide.
-            </p>
-        `;
+        if (articlesList && !articlesList._allData) {
+            articlesList.innerHTML = `
+                <p class="loading" style="color: #ef4444;">
+                    Erreur lors du chargement des articles. 
+                    Vérifiez que le fichier articles.json existe et est valide.
+                </p>
+            `;
+        }
     }
 }
 
@@ -2574,7 +2796,10 @@ function initArticleFilters() {
     if (searchInput) {
         searchInput.addEventListener('input', function () {
             articleFilterState.query = String(searchInput.value || '').trim().toLowerCase();
-            applyArticleFiltersAndRender(1);
+            if (articleSearchDebounceTimer) clearTimeout(articleSearchDebounceTimer);
+            articleSearchDebounceTimer = setTimeout(function () {
+                applyArticleFiltersAndRender(1);
+            }, 200);
         });
     }
     if (categorySelect) {
@@ -2594,14 +2819,15 @@ function applyArticleFiltersAndRender(page) {
         const category = normalizeArticleCategory(article.category).toLowerCase();
         if (selectedCategory && category !== selectedCategory) return false;
         if (!query) return true;
-        const text = [
+        const metaText = [
             article.title,
             article.author,
             article.category,
-            article.description,
-            getArticleInternalBody(article)
+            article.description
         ].map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
-        return text.indexOf(query) !== -1;
+        if (metaText.indexOf(query) !== -1) return true;
+        if (query.length < 3) return false;
+        return String(getArticleInternalBody(article) || '').toLowerCase().indexOf(query) !== -1;
     });
     listEl._filteredData = filtered;
     buildArticleCategoryFilter(listEl._allData);
@@ -2617,13 +2843,16 @@ function applyArticleFiltersAndRender(page) {
     renderArticlesPage(page || 1);
 }
 
-function buildArticleCategoryFilter(allArticles) {
+function buildArticleCategoryFilter(allArticles, forceRebuild) {
     const select = document.getElementById('articleCategoryFilter');
     if (!select) return;
     const categories = Array.from(new Set((allArticles || [])
         .map(function (a) { return normalizeArticleCategory(a.category); })
         .filter(Boolean)))
         .sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+    const signature = categories.join('\u0001');
+    if (!forceRebuild && select.dataset.categoriesSig === signature) return;
+    select.dataset.categoriesSig = signature;
     const current = articleFilterState.category;
     const allCatLabel = (translations[currentLang] && translations[currentLang].articles && translations[currentLang].articles.allCategories)
         ? translations[currentLang].articles.allCategories
@@ -2668,38 +2897,28 @@ function clearLocalArticles() {
  * Exporte tous les articles (JSON + localStorage) en fichier JSON
  */
 function exportArticles() {
-    const jsonArticles = [];
-    const localArticles = getLocalArticles();
-    
-    // Essayer de charger les articles du JSON
-    fetch('articles.json')
-        .then(response => response.json())
-        .then(articles => {
-            const allArticles = [...localArticles, ...articles];
-            const jsonString = JSON.stringify(allArticles, null, 2);
-            const blob = new Blob([jsonString], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'articles.json';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        })
-        .catch(() => {
-            // Si le fichier JSON n'existe pas, exporter seulement les articles locaux
-            const jsonString = JSON.stringify(localArticles, null, 2);
-            const blob = new Blob([jsonString], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'articles.json';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        });
+    const payload = Array.isArray(currentArticlesData) && currentArticlesData.length
+        ? currentArticlesData
+        : null;
+    const writeExport = function (allArticles) {
+        const jsonString = JSON.stringify(allArticles, null, 2);
+        const blob = new Blob([jsonString], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'articles.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    };
+    if (payload) {
+        writeExport(payload);
+        return;
+    }
+    resolveArticlesFromAllSources().then(writeExport).catch(function () {
+        writeExport(getLocalArticles());
+    });
 }
 
 /**
@@ -2844,7 +3063,7 @@ function createArticleItem(article, articleIndex) {
             </div>
         </a>
     `;
-    if (Number.isFinite(articleIndex)) {
+    if (Number.isFinite(articleIndex) && isAdminPage()) {
         item.insertAdjacentHTML('beforeend', `
             <button type="button" class="inline-edit-btn admin-only" data-entity="article" data-index="${articleIndex}" style="display:none;">
                 <i class="fas fa-pen"></i>
@@ -3442,10 +3661,12 @@ function renderSkillsCategoryPanel(categoryKey, skillsData) {
         const wrap = document.createElement('div');
         wrap.className = 'skill-admin-wrap';
         wrap.appendChild(skillElement);
-        wrap.insertAdjacentHTML('beforeend',
-            '<button type="button" class="inline-edit-btn inline-edit-btn--skill admin-only" data-entity="skill" data-category="' + categoryKey + '" data-index="' + index + '" style="display:none;">' +
-            '<i class="fas fa-pen"></i></button>'
-        );
+        if (isAdminPage()) {
+            wrap.insertAdjacentHTML('beforeend',
+                '<button type="button" class="inline-edit-btn inline-edit-btn--skill admin-only" data-entity="skill" data-category="' + categoryKey + '" data-index="' + index + '" style="display:none;">' +
+                '<i class="fas fa-pen"></i></button>'
+            );
+        }
         grid.appendChild(wrap);
     });
 
@@ -3866,11 +4087,12 @@ function changeLanguage(lang) {
     const activeTheme = document.body.getAttribute('data-theme') || 'light';
     applyTheme(activeTheme);
     
-    // Recharger les projets, expériences et articles pour mettre à jour les textes dynamiques
+    // Recharger projets, expériences, compétences et impact ; réafficher les articles depuis la mémoire
     loadProjects();
     loadExperiences();
-    loadArticles();
+    refreshArticlesUiFromCurrentData();
     loadSkills();
+    loadImpact();
     syncHeaderStackHeight();
     requestAnimationFrame(function() {
         syncHeroRoleLineToNameWidthSoon();
@@ -3963,6 +4185,7 @@ function initArticleAdmin() {
             setupArticleCategorySelect('');
             if (addArticleForm) {
                 addArticleForm.dataset.editingIndex = '';
+                addArticleForm.dataset.editingArticleKey = '';
                 addArticleForm.reset();
                 window.__articleImageDataUrl = '';
                 const imgFile = document.getElementById('articleImageFile');
@@ -3973,6 +4196,8 @@ function initArticleAdmin() {
                 if (articleDateEl) articleDateEl.value = new Date().toISOString().split('T')[0];
                 if (typeDirect) typeDirect.checked = true;
                 toggleArticleAdminMode();
+                const featuredReset = document.getElementById('articleIsFeatured');
+                if (featuredReset) featuredReset.checked = false;
                 const submitBtn = document.getElementById('articleSubmitBtn');
                 if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter l\'article';
             }
@@ -3988,8 +4213,8 @@ function initArticleAdmin() {
         });
     }
     
-    // Fermer en cliquant en dehors
-    if (adminPanel) {
+    // Fermer en cliquant en dehors (overlay modal uniquement)
+    if (adminPanel && !isAdminPage()) {
         adminPanel.addEventListener('click', function(e) {
             if (e.target === adminPanel) {
                 adminPanel.style.display = 'none';
@@ -4025,9 +4250,12 @@ function initArticleAdmin() {
             const link = document.getElementById('articleLink').value.trim() || null;
             const externalDescription = document.getElementById('articleExternalDescription').value.trim() || null;
             const image = (window.__articleImageDataUrl && String(window.__articleImageDataUrl).trim()) ? String(window.__articleImageDataUrl).trim() : null;
+            const editingKey = addArticleForm.dataset.editingArticleKey || '';
             const editingIndex = addArticleForm.dataset.editingIndex;
-            const slug = editingIndex !== undefined && editingIndex !== ''
-                ? getArticleCanonicalSlug(currentArticlesData[parseInt(editingIndex, 10)] || { title: title })
+            const slug = editingKey
+                ? getArticleCanonicalSlug(currentArticlesData.find(function (a) {
+                    return getArticleDedupKey(a) === editingKey;
+                }) || { title: title })
                 : slugifyArticleTitle(title);
             const articleType = typeExternal && typeExternal.checked ? 'external' : 'direct';
             const directContent = articleType === 'direct' ? content : null;
@@ -4046,7 +4274,16 @@ function initArticleAdmin() {
             const dateEl = document.getElementById('articleDate');
             const dateFromForm = dateEl && dateEl.value ? String(dateEl.value).trim() : '';
             const publicationDate = dateFromForm || publishedAt;
-            const isNewArticleSubmit = !(editingIndex !== undefined && editingIndex !== '');
+            const isNewArticleSubmit = !editingKey;
+            const featuredCheckbox = document.getElementById('articleIsFeatured');
+            const wantsFeatured = !!(featuredCheckbox && featuredCheckbox.checked);
+            const oldArticle = editingKey
+                ? (currentArticlesData.find(function (a) { return getArticleDedupKey(a) === editingKey; }) || {})
+                : {};
+            if (wantsFeatured && !oldArticle.is_featured && countFeaturedArticles(currentArticlesData) >= MAX_FEATURED_ARTICLES) {
+                showToast('Maximum ' + MAX_FEATURED_ARTICLES + ' articles à la une.', 'info');
+                return;
+            }
             const article = {
                 title: title,
                 author: author,
@@ -4057,41 +4294,52 @@ function initArticleAdmin() {
                 link: externalLink,
                 type: articleType,
                 image: image,
-                date: publicationDate
+                date: publicationDate,
+                is_featured: wantsFeatured
             };
+            if (wantsFeatured) {
+                article.display_order = oldArticle.is_featured && Number.isFinite(Number(oldArticle.display_order))
+                    ? Number(oldArticle.display_order)
+                    : (getFeaturedArticlesSorted(currentArticlesData).reduce(function (max, item) {
+                        return Math.max(max, Number(item.display_order) || 0);
+                    }, 0) + 1);
+            }
             if (isNewArticleSubmit) {
                 article.publishedAt = new Date().toISOString();
             }
-            const next = currentArticlesData.slice();
-            if (editingIndex !== undefined && editingIndex !== '') {
-                const idx = parseInt(editingIndex, 10);
-                const old = next[idx] || {};
+            let next;
+            if (editingKey) {
+                const old = oldArticle;
                 article.slug = old.slug ? normalizeArticleSlug(old.slug) : article.slug;
                 if (!article.image && old.image) article.image = old.image;
                 if (old.date && !dateFromForm) article.date = old.date;
                 if (old.publishedAt) article.publishedAt = old.publishedAt;
+                if (old.is_featured && !wantsFeatured) {
+                    delete article.display_order;
+                }
                 if (dateFromForm && dateFromForm !== old.date) {
                     article.date = dateFromForm;
                     delete article.publishedAt;
                 }
-                if (idx >= 0 && idx < next.length) next[idx] = article;
-                else next.push(article);
+                next = upsertArticleInList(currentArticlesData, editingKey, article);
                 addArticleForm.dataset.editingIndex = '';
+                addArticleForm.dataset.editingArticleKey = '';
                 addArticleForm.reset();
                 window.__articleImageDataUrl = '';
                 const submitBtn = document.getElementById('articleSubmitBtn');
                 if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter l\'article';
                 showToast('Article mis à jour !', 'success');
             } else {
-                next.unshift(article);
+                next = upsertArticleInList(currentArticlesData, '', article);
                 addArticleForm.reset();
                 window.__articleImageDataUrl = '';
                 showToast('Article ajouté avec succès !', 'success');
             }
             setCurrentArticlesDataset(next);
             refreshArticleEditorPreview();
-            const isNewArticle = !(editingIndex !== undefined && editingIndex !== '');
-            await notifySupabasePortfolioPersist('articles');
+            const isNewArticle = isNewArticleSubmit;
+            const persistRes = await notifySupabasePortfolioPersist('articles');
+            refreshArticlesUiFromCurrentData();
             if (isNewArticle) {
                 const notifyRes = await sendNewsletterForNewArticle(article);
                 if (notifyRes && notifyRes.ok) {
@@ -4115,7 +4363,6 @@ function initArticleAdmin() {
                     showToast('Newsletter : ' + notifyRes.reason, 'info');
                 }
             }
-            loadArticles();
             updateLocalArticlesList();
             if (adminPanel) adminPanel.style.display = 'none';
             scrollToSection('articles');
@@ -4264,6 +4511,94 @@ function refreshArticleEditorPreview() {
     bodyEl.innerHTML = contentSource ? markdownToHtml(contentSource) : '<p class="description-para">Commencez à écrire le contenu de l’article.</p>';
 }
 
+function populateArticleAdminForm(article, options) {
+    const opts = options || {};
+    const form = document.getElementById('addArticleForm');
+    if (!form || !article) return false;
+
+    const titleEl = document.getElementById('articleTitle');
+    if (titleEl) titleEl.value = article.title || '';
+
+    const articleDateEl = document.getElementById('articleDate');
+    if (articleDateEl) articleDateEl.value = article.date ? String(article.date).slice(0, 10) : '';
+
+    const authorEl = document.getElementById('articleAuthor');
+    if (authorEl) authorEl.value = article.author || '';
+
+    setupArticleCategorySelect(article.category || '');
+
+    const contentEl = document.getElementById('articleContent');
+    if (contentEl) contentEl.value = article.content || '';
+
+    const descriptionEl = document.getElementById('articleExternalDescription');
+    if (descriptionEl) descriptionEl.value = article.description || '';
+
+    const slugEl = document.getElementById('articleSlug');
+    if (slugEl) slugEl.value = getArticleCanonicalSlug(article);
+
+    window.__articleImageDataUrl = article.image || '';
+    const imgFile = document.getElementById('articleImageFile');
+    const imgStatus = document.getElementById('articleImageStatus');
+    if (imgFile) imgFile.value = '';
+    if (imgStatus) {
+        imgStatus.textContent = article.image
+            ? 'Image déjà enregistrée pour cet article.'
+            : 'Choisissez un fichier image de couverture (optionnel).';
+    }
+
+    const typeExternalEl = document.getElementById('articleTypeExternal');
+    const typeDirectEl = document.getElementById('articleTypeDirect');
+    const isExternal = article.type === 'external';
+    if (typeExternalEl) typeExternalEl.checked = isExternal;
+    if (typeDirectEl) typeDirectEl.checked = !isExternal;
+
+    const linkEl = document.getElementById('articleLink');
+    if (linkEl) linkEl.value = article.link || '';
+
+    const featuredEl = document.getElementById('articleIsFeatured');
+    if (featuredEl) featuredEl.checked = !!article.is_featured;
+
+    toggleArticleAdminMode();
+
+    form.dataset.editingArticleKey = getArticleDedupKey(article);
+    if (opts.index !== undefined && opts.index !== null && opts.index !== '') {
+        form.dataset.editingIndex = String(opts.index);
+    } else {
+        delete form.dataset.editingIndex;
+    }
+
+    const submitBtn = document.getElementById('articleSubmitBtn');
+    if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
+
+    form.classList.add('admin-form--editing');
+    refreshArticleEditorPreview();
+
+    if (opts.scroll !== false) {
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    if (typeof showToast === 'function' && opts.toast !== false) {
+        showToast('Article chargé dans le formulaire.', 'info');
+    }
+
+    return true;
+}
+
+function resetArticleAdminForm() {
+    const form = document.getElementById('addArticleForm');
+    if (!form) return;
+    form.reset();
+    form.classList.remove('admin-form--editing');
+    delete form.dataset.editingIndex;
+    delete form.dataset.editingArticleKey;
+    window.__articleImageDataUrl = '';
+    const submitBtn = document.getElementById('articleSubmitBtn');
+    if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter l\'article';
+    const featuredEl = document.getElementById('articleIsFeatured');
+    if (featuredEl) featuredEl.checked = false;
+    refreshArticleEditorPreview();
+}
+
 /**
  * Met à jour la liste des articles locaux dans le panneau d'administration
  */
@@ -4278,14 +4613,37 @@ function updateLocalArticlesList() {
         return;
     }
 
-    localArticlesList.innerHTML = articles.map((article, index) => `
-        <div class="admin-article-item">
+    const formEl = document.getElementById('addArticleForm');
+    const editingKey = formEl && formEl.dataset ? (formEl.dataset.editingArticleKey || '') : '';
+
+    const featuredSorted = getFeaturedArticlesSorted(articles);
+    localArticlesList.innerHTML = articles.map((article, index) => {
+        const articleKey = getArticleDedupKey(article);
+        const isEditing = editingKey && articleKey === editingKey;
+        const featuredIndex = article.is_featured
+            ? featuredSorted.findIndex(function (item) {
+                return getArticleDedupKey(item) === articleKey;
+            })
+            : -1;
+        const disableFeaturedUp = !article.is_featured || featuredIndex <= 0;
+        const disableFeaturedDown = !article.is_featured || featuredIndex < 0 || featuredIndex >= featuredSorted.length - 1;
+        return `
+        <div class="admin-article-item${isEditing ? ' admin-article-item--editing' : ''}">
             <div class="admin-article-info">
-                <strong>${article.title}</strong>
-                <p>${article.author ? ('Par ' + article.author) : ''}${article.type === 'external' && article.description ? ' - ' + article.description : ''}</p>
-                <small>${article.date || 'Date non spécifiée'}${article.category ? ' · ' + article.category : ''}${article.slug ? ' · ' + article.slug : ''}</small>
+                <strong>${escapeHtml(article.title || 'Sans titre')}</strong>
+                <p>${article.author ? ('Par ' + escapeHtml(article.author)) : ''}${article.type === 'external' && article.description ? ' - ' + escapeHtml(article.description) : ''}</p>
+                <small>${escapeHtml(article.date || 'Date non spécifiée')}${article.category ? ' · ' + escapeHtml(article.category) : ''}${article.slug ? ' · ' + escapeHtml(article.slug) : ''}${article.is_featured ? ' · À la une #' + (article.display_order || '?') : ''}</small>
             </div>
-            <div class="admin-item-actions">
+            <div class="admin-item-actions admin-item-actions--wrap">
+                <button type="button" class="btn-edit btn-toggle-article-featured" data-index="${index}" title="Basculer à la une">
+                    <i class="fas fa-star"></i>
+                </button>
+                <button type="button" class="btn-edit btn-move-article-featured-up" data-index="${index}" title="Monter (à la une)"${disableFeaturedUp ? ' disabled' : ''}>
+                    <i class="fas fa-arrow-up"></i>
+                </button>
+                <button type="button" class="btn-edit btn-move-article-featured-down" data-index="${index}" title="Descendre (à la une)"${disableFeaturedDown ? ' disabled' : ''}>
+                    <i class="fas fa-arrow-down"></i>
+                </button>
                 <button type="button" class="btn-edit btn-edit-article" data-index="${index}" title="Modifier">
                     <i class="fas fa-edit"></i>
                 </button>
@@ -4293,34 +4651,49 @@ function updateLocalArticlesList() {
                     <i class="fas fa-trash"></i>
                 </button>
             </div>
-        </div>
-    `).join('');
+        </div>`;
+    }).join('');
     
     const addArticleForm = document.getElementById('addArticleForm');
     const articleSubmitBtn = document.getElementById('articleSubmitBtn');
+    localArticlesList.querySelectorAll('.btn-toggle-article-featured').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const index = parseInt(btn.getAttribute('data-index'), 10);
+            const result = toggleArticleFeaturedAtIndex(currentArticlesData, index);
+            if (result.blocked) {
+                showToast('Maximum ' + MAX_FEATURED_ARTICLES + ' articles à la une.', 'info');
+                return;
+            }
+            setCurrentArticlesDataset(result.articles);
+            await notifySupabasePortfolioPersist('articles');
+            refreshArticlesUiFromCurrentData();
+        });
+    });
+    localArticlesList.querySelectorAll('.btn-move-article-featured-up').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const index = parseInt(btn.getAttribute('data-index'), 10);
+            const next = moveFeaturedArticleAtIndex(currentArticlesData, index, 'up');
+            setCurrentArticlesDataset(next);
+            await notifySupabasePortfolioPersist('articles');
+            refreshArticlesUiFromCurrentData();
+        });
+    });
+    localArticlesList.querySelectorAll('.btn-move-article-featured-down').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const index = parseInt(btn.getAttribute('data-index'), 10);
+            const next = moveFeaturedArticleAtIndex(currentArticlesData, index, 'down');
+            setCurrentArticlesDataset(next);
+            await notifySupabasePortfolioPersist('articles');
+            refreshArticlesUiFromCurrentData();
+        });
+    });
     localArticlesList.querySelectorAll('.btn-edit-article').forEach(btn => {
         btn.addEventListener('click', function() {
             const index = parseInt(this.getAttribute('data-index'), 10);
             const a = currentArticlesData[index];
             if (!a) return;
-            document.getElementById('articleTitle').value = a.title || '';
-            const articleDateInline = document.getElementById('articleDate');
-            if (articleDateInline) articleDateInline.value = a.date ? String(a.date).slice(0, 10) : '';
-            document.getElementById('articleAuthor').value = a.author || '';
-            setupArticleCategorySelect(a.category || '');
-            document.getElementById('articleContent').value = a.content || '';
-            document.getElementById('articleExternalDescription').value = a.description || '';
-            document.getElementById('articleSlug').value = getArticleCanonicalSlug(a);
-            window.__articleImageDataUrl = a.image || '';
-            const imgStatus = document.getElementById('articleImageStatus');
-            if (imgStatus) imgStatus.textContent = a.image ? 'Image déjà enregistrée pour cet article.' : 'Choisissez un fichier image de couverture (optionnel).';
-            document.getElementById('articleTypeExternal').checked = (a.type === 'external');
-            document.getElementById('articleTypeDirect').checked = (a.type !== 'external');
-            document.getElementById('articleLink').value = a.link || '';
-            toggleArticleAdminMode();
-            addArticleForm.dataset.editingIndex = String(index);
-            if (articleSubmitBtn) articleSubmitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
-            refreshArticleEditorPreview();
+            populateArticleAdminForm(a, { index: index, scroll: true, toast: true });
+            updateLocalArticlesList();
         });
     });
     localArticlesList.querySelectorAll('.btn-remove-article').forEach(btn => {
@@ -4329,14 +4702,13 @@ function updateLocalArticlesList() {
             if (addArticleForm && addArticleForm.dataset.editingIndex === String(index)) {
                 addArticleForm.reset();
                 addArticleForm.dataset.editingIndex = '';
+                addArticleForm.dataset.editingArticleKey = '';
                 if (articleSubmitBtn) articleSubmitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter l\'article';
             }
-            const next = currentArticlesData.slice();
-            next.splice(index, 1);
+            const next = currentArticlesData.filter(function (_, i) { return i !== index; });
             setCurrentArticlesDataset(next);
             await notifySupabasePortfolioPersist('articles');
-            loadArticles();
-            updateLocalArticlesList();
+            refreshArticlesUiFromCurrentData();
             showToast('Article supprimé.', 'info');
         });
     });
@@ -4378,7 +4750,7 @@ function initProjectAdmin() {
         });
     }
     
-    if (adminPanel) {
+    if (adminPanel && !isAdminPage()) {
         adminPanel.addEventListener('click', function(e) {
             if (e.target === adminPanel) {
                 adminPanel.style.display = 'none';
@@ -4547,7 +4919,7 @@ function initExperienceAdmin() {
             adminPanel.style.display = 'none';
         });
     }
-    if (adminPanel) {
+    if (adminPanel && !isAdminPage()) {
         adminPanel.addEventListener('click', function(e) {
             if (e.target === adminPanel) adminPanel.style.display = 'none';
         });
@@ -4734,39 +5106,20 @@ function openQuickEditProject(index) {
     document.getElementById('projectCardano').checked = !!p.cardano;
     form.dataset.editingIndex = String(index);
     if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
-    adminPanel.style.display = 'flex';
+    if (typeof window.switchAdminTab === 'function') window.switchAdminTab('projects');
+    else if (adminPanel) adminPanel.style.display = 'flex';
     updateLocalProjectsList();
 }
 
 function openQuickEditArticle(index) {
     const adminPanel = document.getElementById('adminPanel');
     const form = document.getElementById('addArticleForm');
-    const submitBtn = document.getElementById('articleSubmitBtn');
     if (!adminPanel || !form || !currentArticlesData[index]) return;
     ensureArticlesEditableSnapshot();
-    const a = currentArticlesData[index];
-    document.getElementById('articleTitle').value = a.title || '';
-    const articleDateEl = document.getElementById('articleDate');
-    if (articleDateEl) articleDateEl.value = a.date ? String(a.date).slice(0, 10) : '';
-    document.getElementById('articleAuthor').value = a.author || '';
-    setupArticleCategorySelect(a.category || '');
-    document.getElementById('articleContent').value = a.content || '';
-    document.getElementById('articleExternalDescription').value = a.description || '';
-    document.getElementById('articleSlug').value = getArticleCanonicalSlug(a);
-    window.__articleImageDataUrl = a.image || '';
-    const imgFile = document.getElementById('articleImageFile');
-    const imgStatus = document.getElementById('articleImageStatus');
-    if (imgFile) imgFile.value = '';
-    if (imgStatus) imgStatus.textContent = a.image ? 'Image déjà enregistrée pour cet article.' : 'Choisissez un fichier image de couverture (optionnel).';
-    document.getElementById('articleTypeExternal').checked = (a.type === 'external');
-    document.getElementById('articleTypeDirect').checked = (a.type !== 'external');
-    document.getElementById('articleLink').value = a.link || '';
-    toggleArticleAdminMode();
-    form.dataset.editingIndex = String(index);
-    if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
-    adminPanel.style.display = 'flex';
+    if (typeof window.switchAdminTab === 'function') window.switchAdminTab('articles');
+    else adminPanel.style.display = 'flex';
+    populateArticleAdminForm(currentArticlesData[index], { index: index, scroll: true, toast: false });
     updateLocalArticlesList();
-    refreshArticleEditorPreview();
 }
 
 function removeArticleAtIndex(index) {
@@ -4778,8 +5131,7 @@ function removeArticleAtIndex(index) {
     next.splice(index, 1);
     setCurrentArticlesDataset(next);
     notifySupabasePortfolioPersist('articles').then(function () {
-        loadArticles();
-        updateLocalArticlesList();
+        refreshArticlesUiFromCurrentData();
         showToast('Article supprimé.', 'info');
     });
 }
@@ -4798,7 +5150,8 @@ function openQuickEditExperience(index) {
     document.getElementById('experienceLink').value = exp.link || '';
     form.dataset.editingIndex = String(index);
     if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
-    adminPanel.style.display = 'flex';
+    if (typeof window.switchAdminTab === 'function') window.switchAdminTab('experiences');
+    else if (adminPanel) adminPanel.style.display = 'flex';
     updateLocalExperiencesList();
 }
 
@@ -4819,7 +5172,8 @@ function openQuickEditSkill(category, index) {
     form.dataset.editingCategory = category;
     form.dataset.editingIndex = String(index);
     if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
-    adminPanel.style.display = 'flex';
+    if (typeof window.switchAdminTab === 'function') window.switchAdminTab('skills');
+    else if (adminPanel) adminPanel.style.display = 'flex';
     updateLocalSkillsList();
 }
 
@@ -4856,7 +5210,7 @@ function initSkillsAdmin() {
         });
     }
 
-    if (adminPanel) {
+    if (adminPanel && !isAdminPage()) {
         adminPanel.addEventListener('click', function (e) {
             if (e.target === adminPanel) adminPanel.style.display = 'none';
         });
@@ -5016,6 +5370,401 @@ function updateLocalSkillsList() {
             loadSkills();
             updateLocalSkillsList();
             showToast('Compétence supprimée.', 'info');
+        });
+    });
+}
+
+// ============================================
+// IMPACT & CONTRIBUTIONS
+// ============================================
+
+const IMPACT_STORAGE_KEY = 'portfolio-impact';
+
+function createImpactId() {
+    return 'impact-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+}
+
+function normalizeImpactMetric(raw, index) {
+    const m = raw && typeof raw === 'object' ? raw : {};
+    const now = new Date().toISOString();
+    return {
+        id: String(m.id || createImpactId()),
+        value: String(m.value != null ? m.value : '').trim(),
+        label: String(m.label != null ? m.label : '').trim(),
+        display_order: Number.isFinite(Number(m.display_order)) ? Number(m.display_order) : (index + 1),
+        is_visible: m.is_visible !== false,
+        is_featured: !!m.is_featured,
+        created_at: m.created_at || now,
+        updated_at: m.updated_at || now
+    };
+}
+
+function normalizeImpactData(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map(function (item, index) {
+        return normalizeImpactMetric(item, index);
+    }).filter(function (m) {
+        return m.value && m.label;
+    }).sort(function (a, b) {
+        return a.display_order - b.display_order;
+    });
+}
+
+function getLocalImpact() {
+    try {
+        const stored = localStorage.getItem(IMPACT_STORAGE_KEY);
+        return stored ? normalizeImpactData(JSON.parse(stored)) : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function setLocalImpact(metrics) {
+    localStorage.setItem(IMPACT_STORAGE_KEY, JSON.stringify(normalizeImpactData(metrics)));
+}
+
+function mergeImpactListsPreferLocal(local, remote) {
+    const map = new Map();
+    (Array.isArray(remote) ? remote : []).forEach(function (item) {
+        const m = normalizeImpactMetric(item, map.size);
+        map.set(m.id, m);
+    });
+    (Array.isArray(local) ? local : []).forEach(function (item) {
+        const m = normalizeImpactMetric(item, map.size);
+        map.set(m.id, m);
+    });
+    return normalizeImpactData(Array.from(map.values()));
+}
+
+async function mergeImpactFromSources() {
+    let fromFile = [];
+    try {
+        const response = await fetch('impact.json');
+        if (response.ok) fromFile = await response.json();
+    } catch (e) {
+        console.warn('impact.json non disponible.');
+    }
+    const local = getLocalImpact();
+    if (local.length) return mergeImpactListsPreferLocal(local, fromFile);
+    return normalizeImpactData(fromFile);
+}
+
+function setCurrentImpactDataset(metrics) {
+    currentImpactData = normalizeImpactData(metrics);
+    setLocalImpact(currentImpactData);
+}
+
+function ensureImpactEditableSnapshot() {
+    if (!Array.isArray(currentImpactData) || currentImpactData.length === 0) return;
+    setLocalImpact(currentImpactData);
+}
+
+function getPublicImpactMetrics(metrics) {
+    return normalizeImpactData(metrics).filter(function (m) {
+        return m.is_visible !== false;
+    });
+}
+
+function getImpactIntroText() {
+    const t = translations[currentLang] && translations[currentLang].impact;
+    if (t && t.intro) return t.intro;
+    return 'Measurable contributions across the Cardano and Web3 ecosystem.';
+}
+
+function renderImpactMetrics(metrics) {
+    const root = document.getElementById('impactMetricsRoot');
+    if (!root) return;
+
+    const visible = getPublicImpactMetrics(metrics);
+    if (!visible.length) {
+        root.innerHTML = '';
+        return;
+    }
+
+    const featured = visible.filter(function (m) { return m.is_featured; });
+
+    const heroMetric = featured.length ? featured[0] : null;
+    const accentMetric = featured.length >= 3 ? featured[2] : (featured.length >= 2 ? featured[1] : null);
+    const gridMetrics = visible.filter(function (m) {
+        return m !== heroMetric && m !== accentMetric;
+    });
+
+    function gridCardHtml(m, secondaryClass) {
+        const extra = secondaryClass ? (' ' + secondaryClass) : '';
+        return (
+            '<article class="impact-grid-card' + extra + '" role="listitem">' +
+            '<p class="impact-grid-value">' + escapeHtml(m.value) + '</p>' +
+            '<p class="impact-grid-label">' + escapeHtml(m.label) + '</p>' +
+            '</article>'
+        );
+    }
+
+    let html = '<div class="impact-stage-inner">';
+
+    html += '<div class="impact-hero-col">';
+    if (heroMetric) {
+        html += (
+            '<article class="impact-hero-card" role="listitem">' +
+            '<p class="impact-hero-value">' + escapeHtml(heroMetric.value) + '</p>' +
+            '<p class="impact-hero-label">' + escapeHtml(heroMetric.label) + '</p>' +
+            '</article>'
+        );
+    }
+    if (accentMetric) {
+        html += (
+            '<article class="impact-accent-card" role="listitem">' +
+            '<p class="impact-accent-value">' + escapeHtml(accentMetric.value) + '</p>' +
+            '<p class="impact-accent-label">' + escapeHtml(accentMetric.label) + '</p>' +
+            '</article>'
+        );
+    }
+    html += '</div>';
+
+    if (gridMetrics.length) {
+        html += '<div class="impact-grid" role="list">' + gridMetrics.map(function (m) {
+            return gridCardHtml(m, m.is_featured ? '' : 'impact-grid-card--secondary');
+        }).join('') + '</div>';
+    }
+
+    html += '</div>';
+
+    root.innerHTML = html;
+}
+
+async function loadImpact() {
+    try {
+        let metrics = null;
+        let usedSupabase = false;
+        if (typeof window.fetchPortfolioBody === 'function') {
+            try {
+                const remote = await window.fetchPortfolioBody('impact');
+                if (Array.isArray(remote)) {
+                    metrics = mergeImpactListsPreferLocal(getLocalImpact(), remote);
+                    usedSupabase = true;
+                }
+            } catch (e) {
+                console.warn('Lecture Supabase impact:', e);
+            }
+        }
+        if (!usedSupabase) {
+            metrics = await mergeImpactFromSources();
+        }
+        currentImpactData = normalizeImpactData(metrics);
+        renderImpactMetrics(currentImpactData);
+    } catch (error) {
+        console.error('Erreur lors du chargement des métriques impact:', error);
+        const root = document.getElementById('impactMetricsRoot');
+        if (root) root.innerHTML = '<p class="loading">Erreur lors du chargement.</p>';
+    }
+}
+
+function exportImpact() {
+    mergeImpactFromSources().then(function (all) {
+        const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'impact.json';
+        a.click();
+        URL.revokeObjectURL(url);
+    });
+}
+
+function initImpactAdmin() {
+    const form = document.getElementById('addImpactForm');
+    const exportBtn = document.getElementById('exportImpactBtn');
+    if (!form) return;
+
+    form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const value = document.getElementById('impactValue').value.trim();
+        const label = document.getElementById('impactLabel').value.trim();
+        const orderRaw = document.getElementById('impactDisplayOrder').value;
+        const isVisible = !!document.getElementById('impactIsVisible').checked;
+        const isFeatured = !!document.getElementById('impactIsFeatured').checked;
+        if (!value || !label) {
+            showToast('Valeur et description requises.', 'info');
+            return;
+        }
+
+        const now = new Date().toISOString();
+        const editingId = form.dataset.editingId || '';
+        let next = currentImpactData.slice();
+
+        if (editingId) {
+            const idx = next.findIndex(function (m) { return m.id === editingId; });
+            if (idx >= 0) {
+                next[idx] = Object.assign({}, next[idx], {
+                    value: value,
+                    label: label,
+                    display_order: Number.isFinite(Number(orderRaw)) ? Number(orderRaw) : next[idx].display_order,
+                    is_visible: isVisible,
+                    is_featured: isFeatured,
+                    updated_at: now
+                });
+                showToast('Métrique mise à jour.', 'success');
+            }
+            form.dataset.editingId = '';
+        } else {
+            const order = Number.isFinite(Number(orderRaw))
+                ? Number(orderRaw)
+                : (next.length ? Math.max.apply(null, next.map(function (m) { return m.display_order; })) + 1 : 1);
+            next.push({
+                id: createImpactId(),
+                value: value,
+                label: label,
+                display_order: order,
+                is_visible: isVisible,
+                is_featured: isFeatured,
+                created_at: now,
+                updated_at: now
+            });
+            showToast('Métrique ajoutée.', 'success');
+        }
+
+        setCurrentImpactDataset(next);
+        form.reset();
+        document.getElementById('impactIsVisible').checked = true;
+        const submitBtn = document.getElementById('impactSubmitBtn');
+        if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter la métrique';
+        await notifySupabasePortfolioPersist('impact');
+        loadImpact();
+        updateLocalImpactList();
+    });
+
+    if (exportBtn) {
+        exportBtn.addEventListener('click', function () {
+            exportImpact();
+            showToast('Fichier impact.json téléchargé.', 'info');
+        });
+    }
+}
+
+function updateLocalImpactList() {
+    const list = document.getElementById('localImpactList');
+    const form = document.getElementById('addImpactForm');
+    const submitBtn = document.getElementById('impactSubmitBtn');
+    if (!list) return;
+
+    const metrics = normalizeImpactData(currentImpactData);
+    if (!metrics.length) {
+        list.innerHTML = '<p style="color: var(--text-secondary);">Aucune métrique enregistrée.</p>';
+        return;
+    }
+
+    list.innerHTML = metrics.map(function (m, i) {
+        return (
+            '<div class="admin-article-item">' +
+            '<div class="admin-article-info">' +
+            '<strong>' + escapeHtml(m.value) + '</strong>' +
+            '<p>' + escapeHtml(m.label) + '</p>' +
+            '<small>Ordre ' + m.display_order +
+            ' · ' + (m.is_visible ? 'Visible' : 'Masquée') +
+            ' · ' + (m.is_featured ? 'Principale' : 'Secondaire') + '</small>' +
+            '</div>' +
+            '<div class="admin-item-actions admin-item-actions--wrap">' +
+            '<button type="button" class="btn-edit btn-edit-impact" data-id="' + escapeHtml(m.id) + '" title="Modifier"><i class="fas fa-edit"></i></button>' +
+            '<button type="button" class="btn-edit btn-toggle-impact-visible" data-id="' + escapeHtml(m.id) + '" title="' + (m.is_visible ? 'Masquer' : 'Afficher') + '"><i class="fas fa-' + (m.is_visible ? 'eye-slash' : 'eye') + '"></i></button>' +
+            '<button type="button" class="btn-edit btn-toggle-impact-featured" data-id="' + escapeHtml(m.id) + '" title="Basculer mise en avant"><i class="fas fa-star"></i></button>' +
+            '<button type="button" class="btn-edit btn-move-impact-up" data-index="' + i + '" title="Monter"' + (i === 0 ? ' disabled' : '') + '><i class="fas fa-arrow-up"></i></button>' +
+            '<button type="button" class="btn-edit btn-move-impact-down" data-index="' + i + '" title="Descendre"' + (i === metrics.length - 1 ? ' disabled' : '') + '><i class="fas fa-arrow-down"></i></button>' +
+            '<button type="button" class="btn-remove-article btn-remove-impact" data-id="' + escapeHtml(m.id) + '" title="Supprimer"><i class="fas fa-trash"></i></button>' +
+            '</div></div>'
+        );
+    }).join('');
+
+    list.querySelectorAll('.btn-edit-impact').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const id = btn.getAttribute('data-id');
+            const metric = currentImpactData.find(function (m) { return m.id === id; });
+            if (!metric || !form) return;
+            document.getElementById('impactValue').value = metric.value || '';
+            document.getElementById('impactLabel').value = metric.label || '';
+            document.getElementById('impactDisplayOrder').value = metric.display_order;
+            document.getElementById('impactIsVisible').checked = metric.is_visible !== false;
+            document.getElementById('impactIsFeatured').checked = !!metric.is_featured;
+            form.dataset.editingId = metric.id;
+            if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
+        });
+    });
+
+    list.querySelectorAll('.btn-toggle-impact-visible').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const id = btn.getAttribute('data-id');
+            const next = currentImpactData.map(function (m) {
+                if (m.id !== id) return m;
+                return Object.assign({}, m, { is_visible: !m.is_visible, updated_at: new Date().toISOString() });
+            });
+            setCurrentImpactDataset(next);
+            await notifySupabasePortfolioPersist('impact');
+            loadImpact();
+            updateLocalImpactList();
+        });
+    });
+
+    list.querySelectorAll('.btn-toggle-impact-featured').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const id = btn.getAttribute('data-id');
+            const next = currentImpactData.map(function (m) {
+                if (m.id !== id) return m;
+                return Object.assign({}, m, { is_featured: !m.is_featured, updated_at: new Date().toISOString() });
+            });
+            setCurrentImpactDataset(next);
+            await notifySupabasePortfolioPersist('impact');
+            loadImpact();
+            updateLocalImpactList();
+        });
+    });
+
+    list.querySelectorAll('.btn-move-impact-up').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const index = parseInt(btn.getAttribute('data-index'), 10);
+            if (!Number.isFinite(index) || index <= 0) return;
+            const next = currentImpactData.slice();
+            const tmp = next[index - 1];
+            next[index - 1] = next[index];
+            next[index] = tmp;
+            next.forEach(function (m, i) { m.display_order = i + 1; m.updated_at = new Date().toISOString(); });
+            setCurrentImpactDataset(next);
+            await notifySupabasePortfolioPersist('impact');
+            loadImpact();
+            updateLocalImpactList();
+        });
+    });
+
+    list.querySelectorAll('.btn-move-impact-down').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const index = parseInt(btn.getAttribute('data-index'), 10);
+            if (!Number.isFinite(index) || index >= currentImpactData.length - 1) return;
+            const next = currentImpactData.slice();
+            const tmp = next[index + 1];
+            next[index + 1] = next[index];
+            next[index] = tmp;
+            next.forEach(function (m, i) { m.display_order = i + 1; m.updated_at = new Date().toISOString(); });
+            setCurrentImpactDataset(next);
+            await notifySupabasePortfolioPersist('impact');
+            loadImpact();
+            updateLocalImpactList();
+        });
+    });
+
+    list.querySelectorAll('.btn-remove-impact').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const id = btn.getAttribute('data-id');
+            const metric = currentImpactData.find(function (m) { return m.id === id; });
+            if (!metric) return;
+            if (!confirm('Supprimer la métrique « ' + metric.value + ' » ?')) return;
+            if (form && form.dataset.editingId === id) {
+                form.reset();
+                form.dataset.editingId = '';
+                document.getElementById('impactIsVisible').checked = true;
+                if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter la métrique';
+            }
+            setCurrentImpactDataset(currentImpactData.filter(function (m) { return m.id !== id; }));
+            await notifySupabasePortfolioPersist('impact');
+            loadImpact();
+            updateLocalImpactList();
+            showToast('Métrique supprimée.', 'info');
         });
     });
 }
