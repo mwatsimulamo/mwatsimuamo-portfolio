@@ -401,7 +401,8 @@ function scrollToSection(sectionId) {
 const navigationState = {
     intendedSectionId: null,
     scrollToken: 0,
-    scrollLockUntil: 0
+    scrollLockUntil: 0,
+    userScrollCommitted: false
 };
 
 const contentLoadGeneration = {
@@ -421,6 +422,25 @@ function setActiveNavLinkForSection(sectionId) {
     if (brandHome) brandHome.classList.toggle('active', id === 'accueil');
 }
 
+function markUserScrollCommitted() {
+    navigationState.userScrollCommitted = true;
+}
+
+function initNavigationScrollGuard() {
+    if (window.__portfolioNavScrollGuardBound) return;
+    window.__portfolioNavScrollGuardBound = true;
+    var lastY = window.scrollY || 0;
+    window.addEventListener('scroll', function () {
+        var y = window.scrollY || 0;
+        if (Math.abs(y - lastY) > 2) {
+            markUserScrollCommitted();
+        }
+        lastY = y;
+    }, { passive: true });
+    window.addEventListener('wheel', markUserScrollCommitted, { passive: true });
+    window.addEventListener('touchmove', markUserScrollCommitted, { passive: true });
+}
+
 function closeMobileNavMenu() {
     const hamburger = document.getElementById('hamburger');
     const navMenu = document.getElementById('navMenu');
@@ -428,35 +448,9 @@ function closeMobileNavMenu() {
     if (navMenu) navMenu.classList.remove('active');
 }
 
-function getSectionScrollTop(section) {
-    if (!section) return 0;
-    const margin = getScrollMarginTop() + 12;
-    return Math.max(0, section.getBoundingClientRect().top + window.scrollY - margin);
-}
-
-function reconcileNavigationScroll(expectedToken) {
-    if (expectedToken !== navigationState.scrollToken) return;
-    const id = navigationState.intendedSectionId;
-    if (!id) return;
-    const section = document.getElementById(id);
-    if (!section) return;
-    const targetTop = getSectionScrollTop(section);
-    if (Math.abs(window.scrollY - targetTop) > 64) {
-        window.scrollTo({ top: targetTop, behavior: 'auto' });
-    }
-    setActiveNavLinkForSection(id);
-}
-
-function scheduleNavigationReconcile(scrollToken) {
-    [80, 200, 450, 900, 1500].forEach(function (delay) {
-        setTimeout(function () {
-            reconcileNavigationScroll(scrollToken);
-        }, delay);
-    });
-}
-
 /**
- * Navigation explicite : la dernière action utilisateur prime sur les chargements async.
+ * Navigation explicite : scroll uniquement sur action utilisateur (clic nav/ancre).
+ * Aucun repositionnement programmatique après chargement async.
  */
 function navigateToSection(sectionId, options) {
     const opts = options || {};
@@ -467,8 +461,8 @@ function navigateToSection(sectionId, options) {
 
     navigationState.intendedSectionId = id;
     navigationState.scrollToken += 1;
-    const token = navigationState.scrollToken;
-    navigationState.scrollLockUntil = Date.now() + 1400;
+    navigationState.scrollLockUntil = Date.now() + 900;
+    navigationState.userScrollCommitted = false;
 
     setActiveNavLinkForSection(id);
     closeMobileNavMenu();
@@ -477,13 +471,11 @@ function navigateToSection(sectionId, options) {
         behavior: opts.instant ? 'auto' : 'smooth',
         block: 'start'
     });
-    scheduleNavigationReconcile(token);
 }
 
+/** Les chargements async ne doivent jamais déplacer le scroll du visiteur. */
 function notifySectionContentLoaded() {
-    if (navigationState.intendedSectionId) {
-        reconcileNavigationScroll(navigationState.scrollToken);
-    }
+    /* no-op — scroll stable après interaction utilisateur */
 }
 
 // ============================================
@@ -1006,6 +998,7 @@ function finalizeHeroTypewriterPlainText(el, full) {
  * Initialise la navigation (menu hamburger, scroll, active links)
  */
 function initNavigation() {
+    initNavigationScrollGuard();
     const navbar = document.getElementById('navbar');
     const hamburger = document.getElementById('hamburger');
     const navMenu = document.getElementById('navMenu');
@@ -1018,8 +1011,12 @@ function initNavigation() {
         syncHeroRoleLineToNameWidthSoon();
     });
     window.addEventListener('load', function() {
-        syncHeaderStackHeight();
-        syncHeroRoleLineToNameWidthSoon();
+        if ((window.scrollY || 0) < 24) {
+            syncHeaderStackHeight();
+            syncHeroRoleLineToNameWidthSoon();
+        } else {
+            syncHeaderStackHeight();
+        }
     });
 
     // Menu hamburger pour mobile
@@ -1080,7 +1077,9 @@ function initNavigation() {
  * Met à jour le lien de navigation actif selon la section visible
  */
 function updateActiveNavLink() {
-    if (navigationState.intendedSectionId && Date.now() < navigationState.scrollLockUntil) {
+    if (!navigationState.userScrollCommitted
+        && navigationState.intendedSectionId
+        && Date.now() < navigationState.scrollLockUntil) {
         setActiveNavLinkForSection(navigationState.intendedSectionId);
         return;
     }
@@ -2721,6 +2720,19 @@ function refreshArticlesUiFromCurrentData() {
     }
 }
 
+function getArticlesRenderSignature(articles) {
+    return (Array.isArray(articles) ? articles : []).map(function (a) {
+        return getArticleDedupKey(a) + ':' + (a.is_featured ? '1' : '0') + ':' + String(a.display_order || '');
+    }).join('|');
+}
+
+function shouldSkipArticlesListRerender(listEl, nextArticles) {
+    if (!listEl || !listEl._allData) return false;
+    const prevSig = listEl.dataset.renderSig || '';
+    const nextSig = getArticlesRenderSignature(nextArticles);
+    return prevSig === nextSig && prevSig !== '';
+}
+
 /**
  * Affiche le cache local immédiatement (stale-while-revalidate), sans écraser Supabase ensuite.
  */
@@ -2734,6 +2746,7 @@ function paintArticlesFromLocalCache() {
     articlesList.dataset.cachePainted = '1';
     buildArticleCategoryFilter(currentArticlesData, true);
     applyArticleFiltersAndRender(1);
+    articlesList.dataset.renderSig = getArticlesRenderSignature(currentArticlesData);
     refreshAdminOnlyVisibility();
     if (isAdminPage() && typeof updateLocalArticlesList === 'function') {
         updateLocalArticlesList();
@@ -2789,8 +2802,12 @@ async function loadArticlesInternal(options) {
         if (articlesList) {
             articlesList._allData = currentArticlesData;
             articlesList.dataset.cachePainted = '1';
-            buildArticleCategoryFilter(currentArticlesData, true);
-            applyArticleFiltersAndRender(1);
+            const skipRender = shouldSkipArticlesListRerender(articlesList, currentArticlesData);
+            if (!skipRender) {
+                buildArticleCategoryFilter(currentArticlesData, true);
+                applyArticleFiltersAndRender(1);
+                articlesList.dataset.renderSig = getArticlesRenderSignature(currentArticlesData);
+            }
             refreshAdminOnlyVisibility();
             tryOpenArticleFromUrl();
         }

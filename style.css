@@ -98,6 +98,7 @@ html {
     font-size: var(--font-size-base);
     background-color: var(--page-canvas);
     --bg-scroll-y: 0;
+    overflow-anchor: auto;
 }
 
 body {
