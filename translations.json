@@ -27,7 +27,9 @@
     },
     "impact": {
       "title": "Impact en chiffres",
-      "intro": "Contributions mesurables au sein de l'écosystème Cardano et Web3."
+      "intro": "Contributions mesurables au sein de l'écosystème Cardano et Web3.",
+      "yearsUnit": "ans",
+      "yearsAgo": "d'exp."
     },
     "about": {
       "title": "Quelque chose sur moi",
@@ -219,7 +221,9 @@
     },
     "impact": {
       "title": "Impact in Numbers",
-      "intro": "Measurable contributions across the Cardano and Web3 ecosystem."
+      "intro": "Measurable contributions across the Cardano and Web3 ecosystem.",
+      "yearsUnit": "years",
+      "yearsAgo": "ago"
     },
     "about": {
       "title": "Something About Me",

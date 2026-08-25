@@ -1119,6 +1119,19 @@ body[data-theme='dark'] .scroll-indicator {
     padding: var(--spacing-xl) 0;
     background: transparent;
     position: relative;
+    scroll-margin-top: calc(var(--header-stack-height, 108px) + 12px);
+}
+
+.hero {
+    scroll-margin-top: calc(var(--header-stack-height, 108px) + 12px);
+}
+
+#projectsGrid,
+#articlesList,
+#experiencesList,
+#impactMetricsRoot,
+#skillsCategoriesGrid {
+    min-height: 10rem;
 }
 
 .section-alt {
@@ -4149,6 +4162,52 @@ body.admin-dashboard--ready #adminAuthLoading {
     background: radial-gradient(circle at 50% 50%, rgba(var(--accent-rgb), 0.46), rgba(var(--accent-rgb), 0.08));
 }
 
+.impact-head-tenure {
+    position: absolute;
+    width: 62%;
+    height: 62%;
+    right: -10%;
+    bottom: -6%;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #0369a1;
+    pointer-events: none;
+}
+
+.impact-head-tenure-value {
+    font-size: clamp(1.25rem, 1.2vw + 0.85rem, 1.65rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+}
+
+.impact-head-tenure-unit {
+    margin-top: 0.1rem;
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    line-height: 1.1;
+    opacity: 0.92;
+}
+
+.impact-head-tenure-ago {
+    margin-top: 0.04rem;
+    font-size: 0.5rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: lowercase;
+    opacity: 0.78;
+}
+
+body[data-theme='dark'] .impact-head-tenure {
+    color: #7dd3fc;
+}
+
 .impact-section-title {
     position: relative;
     z-index: 1;
@@ -4184,8 +4243,8 @@ body.admin-dashboard--ready #adminAuthLoading {
 }
 
 .impact-stage {
-    --impact-cell: 8.25rem;
-    --impact-cell-gap: 0.75rem;
+    --impact-cell: 7.35rem;
+    --impact-cell-gap: 0.65rem;
     --impact-hero-size: 14.2rem;
     --impact-cluster-gap: 2.75rem;
 
@@ -4273,7 +4332,7 @@ body.admin-dashboard--ready #adminAuthLoading {
 
 .impact-grid {
     display: grid;
-    grid-template-columns: repeat(2, var(--impact-cell));
+    grid-template-columns: repeat(3, var(--impact-cell));
     gap: var(--impact-cell-gap);
     flex: 0 0 auto;
 }
@@ -4332,9 +4391,13 @@ body.admin-dashboard--ready #adminAuthLoading {
     }
 
     .impact-stage {
-        --impact-cell: 7.65rem;
+        --impact-cell: 6.85rem;
         --impact-hero-size: 13rem;
         --impact-cluster-gap: 2rem;
+    }
+
+    .impact-grid {
+        grid-template-columns: repeat(3, var(--impact-cell));
     }
 }
 
@@ -4391,6 +4454,11 @@ body.admin-dashboard--ready #adminAuthLoading {
         right: 0;
         bottom: 1.7rem;
     }
+
+    .impact-grid {
+        grid-template-columns: repeat(3, var(--impact-cell));
+        justify-content: center;
+    }
 }
 
 @media (max-width: 560px) {
@@ -4427,6 +4495,10 @@ body.admin-dashboard--ready #adminAuthLoading {
 
     .impact-grid-label {
         font-size: 0.65rem;
+    }
+
+    .impact-grid {
+        grid-template-columns: repeat(2, var(--impact-cell));
     }
 }
 

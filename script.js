@@ -390,14 +390,99 @@ function initDescriptionToolbars() {
     });
 }
 
-/**
- * Scroll en douceur vers une section
- * @param {string} sectionId - Id de la section (ex: 'articles', 'projets')
- */
 function scrollToSection(sectionId) {
-    const section = document.getElementById(sectionId);
-    if (section) {
-        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    navigateToSection(sectionId);
+}
+
+// ============================================
+// NAVIGATION — état et scroll fiables
+// ============================================
+
+const navigationState = {
+    intendedSectionId: null,
+    scrollToken: 0,
+    scrollLockUntil: 0
+};
+
+const contentLoadGeneration = {
+    projects: 0,
+    articles: 0,
+    experiences: 0,
+    skills: 0,
+    impact: 0
+};
+
+function setActiveNavLinkForSection(sectionId) {
+    const id = String(sectionId || '').replace(/^#/, '');
+    document.querySelectorAll('.nav-link').forEach(function (link) {
+        link.classList.toggle('active', link.getAttribute('href') === '#' + id);
+    });
+    const brandHome = document.querySelector('.nav-brand a[href="#accueil"]');
+    if (brandHome) brandHome.classList.toggle('active', id === 'accueil');
+}
+
+function closeMobileNavMenu() {
+    const hamburger = document.getElementById('hamburger');
+    const navMenu = document.getElementById('navMenu');
+    if (hamburger) hamburger.classList.remove('active');
+    if (navMenu) navMenu.classList.remove('active');
+}
+
+function getSectionScrollTop(section) {
+    if (!section) return 0;
+    const margin = getScrollMarginTop() + 12;
+    return Math.max(0, section.getBoundingClientRect().top + window.scrollY - margin);
+}
+
+function reconcileNavigationScroll(expectedToken) {
+    if (expectedToken !== navigationState.scrollToken) return;
+    const id = navigationState.intendedSectionId;
+    if (!id) return;
+    const section = document.getElementById(id);
+    if (!section) return;
+    const targetTop = getSectionScrollTop(section);
+    if (Math.abs(window.scrollY - targetTop) > 64) {
+        window.scrollTo({ top: targetTop, behavior: 'auto' });
+    }
+    setActiveNavLinkForSection(id);
+}
+
+function scheduleNavigationReconcile(scrollToken) {
+    [80, 200, 450, 900, 1500].forEach(function (delay) {
+        setTimeout(function () {
+            reconcileNavigationScroll(scrollToken);
+        }, delay);
+    });
+}
+
+/**
+ * Navigation explicite : la dernière action utilisateur prime sur les chargements async.
+ */
+function navigateToSection(sectionId, options) {
+    const opts = options || {};
+    const id = String(sectionId || '').replace(/^#/, '');
+    if (!id) return;
+    const section = document.getElementById(id);
+    if (!section) return;
+
+    navigationState.intendedSectionId = id;
+    navigationState.scrollToken += 1;
+    const token = navigationState.scrollToken;
+    navigationState.scrollLockUntil = Date.now() + 1400;
+
+    setActiveNavLinkForSection(id);
+    closeMobileNavMenu();
+
+    section.scrollIntoView({
+        behavior: opts.instant ? 'auto' : 'smooth',
+        block: 'start'
+    });
+    scheduleNavigationReconcile(token);
+}
+
+function notifySectionContentLoaded() {
+    if (navigationState.intendedSectionId) {
+        reconcileNavigationScroll(navigationState.scrollToken);
     }
 }
 
@@ -947,21 +1032,20 @@ function initNavigation() {
 
     // Fermer le menu mobile quand on clique sur un lien
     navLinks.forEach(link => {
-        link.addEventListener('click', function() {
-            if (window.innerWidth <= 768) {
-                hamburger.classList.remove('active');
-                navMenu.classList.remove('active');
+        link.addEventListener('click', function(e) {
+            const href = link.getAttribute('href') || '';
+            if (href.startsWith('#') && href.length > 1) {
+                e.preventDefault();
+                navigateToSection(href.slice(1));
             }
         });
     });
 
     const brandHomeLink = document.querySelector('.nav-brand a[href="#accueil"]');
-    if (brandHomeLink && hamburger && navMenu) {
-        brandHomeLink.addEventListener('click', function() {
-            if (window.innerWidth <= 768) {
-                hamburger.classList.remove('active');
-                navMenu.classList.remove('active');
-            }
+    if (brandHomeLink) {
+        brandHomeLink.addEventListener('click', function(e) {
+            e.preventDefault();
+            navigateToSection('accueil');
         });
     }
 
@@ -977,20 +1061,14 @@ function initNavigation() {
     // Mettre à jour le lien actif au scroll
     window.addEventListener('scroll', updateActiveNavLink);
 
-    // Smooth scroll pour les ancres
+    // Smooth scroll pour les ancres (hors nav-link déjà gérés)
     document.querySelectorAll('a[href^="#"]').forEach(anchor => {
         anchor.addEventListener('click', function(e) {
+            if (anchor.classList.contains('nav-link')) return;
             const href = this.getAttribute('href');
             if (href !== '#' && href.length > 1) {
                 e.preventDefault();
-                const target = document.querySelector(href);
-                if (target) {
-                    const offsetTop = target.offsetTop - getScrollMarginTop();
-                    window.scrollTo({
-                        top: offsetTop,
-                        behavior: 'smooth'
-                    });
-                }
+                navigateToSection(href.slice(1));
             }
         });
     });
@@ -1002,33 +1080,30 @@ function initNavigation() {
  * Met à jour le lien de navigation actif selon la section visible
  */
 function updateActiveNavLink() {
+    if (navigationState.intendedSectionId && Date.now() < navigationState.scrollLockUntil) {
+        setActiveNavLinkForSection(navigationState.intendedSectionId);
+        return;
+    }
+
     const sections = document.querySelectorAll('.section, .hero');
-    const navLinks = document.querySelectorAll('.nav-link');
-    const brandHome = document.querySelector('.nav-brand a[href="#accueil"]');
-
-    let current = '';
     const margin = getScrollMarginTop() + 12;
-    sections.forEach(section => {
-        const sectionTop = section.offsetTop - margin;
-        const sectionHeight = section.clientHeight;
-        if (window.scrollY >= sectionTop && window.scrollY < sectionTop + sectionHeight) {
-            current = section.getAttribute('id');
+    let current = '';
+    let bestScore = -Infinity;
+
+    sections.forEach(function (section) {
+        const rect = section.getBoundingClientRect();
+        const visibleHeight = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, margin);
+        if (visibleHeight <= 0) return;
+        const score = visibleHeight - Math.abs(rect.top - margin) * 0.35;
+        if (score > bestScore) {
+            bestScore = score;
+            current = section.getAttribute('id') || '';
         }
     });
 
-    navLinks.forEach(link => {
-        link.classList.remove('active');
-        if (link.getAttribute('href') === `#${current}`) {
-            link.classList.add('active');
-        }
-    });
-
-    if (brandHome) {
-        if (current === 'accueil') {
-            brandHome.classList.add('active');
-        } else {
-            brandHome.classList.remove('active');
-        }
+    if (current) {
+        navigationState.intendedSectionId = current;
+        setActiveNavLinkForSection(current);
     }
 }
 
@@ -1345,6 +1420,7 @@ async function notifySupabasePortfolioPersist(contentKey) {
  */
 async function loadProjects() {
     const projectsGrid = document.getElementById('projectsGrid');
+    const loadGen = ++contentLoadGeneration.projects;
 
     try {
         let allProjects = [];
@@ -1385,8 +1461,11 @@ async function loadProjects() {
             if (isAdminPage() && typeof updateLocalProjectsList === 'function') {
                 updateLocalProjectsList();
             }
+            if (loadGen === contentLoadGeneration.projects) notifySectionContentLoaded();
             return;
         }
+
+        if (loadGen !== contentLoadGeneration.projects) return;
 
         const deduped = mergeProjectsListsPreferLocal([], allProjects);
         currentProjectsData = deduped.map(function (p) { return { ...p }; });
@@ -1401,6 +1480,7 @@ async function loadProjects() {
         if (isAdminPage() && typeof updateLocalProjectsList === 'function') {
             updateLocalProjectsList();
         }
+        notifySectionContentLoaded();
         
     } catch (error) {
         console.error('Erreur lors du chargement des projets:', error);
@@ -2301,6 +2381,7 @@ function renderExperiencesPage(page) {
  */
 async function loadExperiences() {
     const listEl = document.getElementById('experiencesList');
+    const loadGen = ++contentLoadGeneration.experiences;
     try {
         let all = [];
         let usedSupabase = false;
@@ -2338,8 +2419,10 @@ async function loadExperiences() {
             if (isAdminPage() && typeof updateLocalExperiencesList === 'function') {
                 updateLocalExperiencesList();
             }
+            if (loadGen === contentLoadGeneration.experiences) notifySectionContentLoaded();
             return;
         }
+        if (loadGen !== contentLoadGeneration.experiences) return;
         const deduped = mergeExperiencesListsPreferLocal([], all);
         currentExperiencesData = deduped.map(function (e) { return { ...e }; });
         if (listEl) {
@@ -2350,6 +2433,7 @@ async function loadExperiences() {
         if (isAdminPage() && typeof updateLocalExperiencesList === 'function') {
             updateLocalExperiencesList();
         }
+        notifySectionContentLoaded();
     } catch (err) {
         console.error('Erreur chargement expériences:', err);
         if (listEl) listEl.innerHTML = '<p class="loading">Erreur lors du chargement des expériences.</p>';
@@ -2674,6 +2758,7 @@ async function loadArticlesInternal(options) {
     const opts = options || {};
     const articlesList = document.getElementById('articlesList');
     const onAdmin = isAdminPage();
+    const loadGen = ++contentLoadGeneration.articles;
 
     if (!opts.skipCachePaint) {
         paintArticlesFromLocalCache();
@@ -2681,6 +2766,7 @@ async function loadArticlesInternal(options) {
 
     try {
         const allArticles = await resolveArticlesFromAllSources();
+        if (loadGen !== contentLoadGeneration.articles) return;
 
         if (allArticles.length === 0) {
             currentArticlesData = [];
@@ -2696,6 +2782,7 @@ async function loadArticlesInternal(options) {
             if (onAdmin && typeof updateLocalArticlesList === 'function') {
                 updateLocalArticlesList();
             }
+            notifySectionContentLoaded();
             return;
         }
         setCurrentArticlesDataset(allArticles, { syncCache: true });
@@ -2710,6 +2797,7 @@ async function loadArticlesInternal(options) {
         if (onAdmin && typeof updateLocalArticlesList === 'function') {
             updateLocalArticlesList();
         }
+        notifySectionContentLoaded();
     } catch (error) {
         console.error('Erreur lors du chargement des articles:', error);
         if (articlesList && !articlesList._allData) {
@@ -3698,6 +3786,7 @@ function initSkillsHub() {
  * Charge les compétences depuis skills.json et les affiche avec des barres de progression
  */
 async function loadSkills() {
+    const loadGen = ++contentLoadGeneration.skills;
     try {
         let skillsData = null;
         let usedSupabase = false;
@@ -3715,6 +3804,7 @@ async function loadSkills() {
         if (!usedSupabase) {
             skillsData = await mergeSkillsFromSources();
         }
+        if (loadGen !== contentLoadGeneration.skills) return;
         skillsData = normalizeSkillsData(skillsData);
         currentSkillsData = cloneSkillsData(skillsData);
 
@@ -3728,6 +3818,7 @@ async function loadSkills() {
         } else {
             closeSkillsCategory();
         }
+        notifySectionContentLoaded();
 
     } catch (error) {
         console.error('Erreur lors du chargement des compétences:', error);
@@ -3820,7 +3911,7 @@ function initPortfolioBackground() {
  */
 function initScrollAnimations() {
     // Sélectionner tous les éléments à animer
-    const animatedElements = document.querySelectorAll('.section, .skill-category, .skill-category-card, .project-card, .article-item, .experience-card, .service-card');
+    const animatedElements = document.querySelectorAll('.skill-category, .skill-category-card, .project-card, .article-item, .experience-card, .service-card');
     
     
     // Créer un Intersection Observer pour détecter quand les éléments entrent dans la vue
@@ -4093,6 +4184,9 @@ function changeLanguage(lang) {
     refreshArticlesUiFromCurrentData();
     loadSkills();
     loadImpact();
+    if (typeof renderImpactHeadTenure === 'function' && Array.isArray(currentImpactData)) {
+        renderImpactHeadTenure(getImpactTenureMetric(currentImpactData));
+    }
     syncHeaderStackHeight();
     requestAnimationFrame(function() {
         syncHeroRoleLineToNameWidthSoon();
@@ -5471,9 +5565,37 @@ function getImpactIntroText() {
     return 'Measurable contributions across the Cardano and Web3 ecosystem.';
 }
 
+function getImpactTenureMetric(metrics) {
+    const visible = getPublicImpactMetrics(metrics);
+    return visible.find(function (m) { return m.id === 'impact-years'; })
+        || visible.find(function (m) { return /year/i.test(String(m.label || '')); })
+        || null;
+}
+
+function renderImpactHeadTenure(metric) {
+    const el = document.getElementById('impactHeadTenure');
+    if (!el) return;
+    if (!metric) {
+        el.innerHTML = '';
+        el.hidden = true;
+        return;
+    }
+    const t = translations[currentLang] && translations[currentLang].impact;
+    const yearsUnit = (t && t.yearsUnit) ? t.yearsUnit : 'years';
+    const yearsAgo = (t && t.yearsAgo) ? t.yearsAgo : 'ago';
+    el.hidden = false;
+    el.innerHTML =
+        '<span class="impact-head-tenure-value">' + escapeHtml(metric.value) + '</span>' +
+        '<span class="impact-head-tenure-unit">' + escapeHtml(yearsUnit) + '</span>' +
+        '<span class="impact-head-tenure-ago">' + escapeHtml(yearsAgo) + '</span>';
+}
+
 function renderImpactMetrics(metrics) {
     const root = document.getElementById('impactMetricsRoot');
     if (!root) return;
+
+    const yearsMetric = getImpactTenureMetric(metrics);
+    renderImpactHeadTenure(yearsMetric);
 
     const visible = getPublicImpactMetrics(metrics);
     if (!visible.length) {
@@ -5481,12 +5603,16 @@ function renderImpactMetrics(metrics) {
         return;
     }
 
-    const featured = visible.filter(function (m) { return m.is_featured; });
+    const featuredForStage = visible.filter(function (m) {
+        return m.is_featured && m !== yearsMetric;
+    });
 
-    const heroMetric = featured.length ? featured[0] : null;
-    const accentMetric = featured.length >= 3 ? featured[2] : (featured.length >= 2 ? featured[1] : null);
+    const heroMetric = featuredForStage.length ? featuredForStage[0] : null;
+    const accentMetric = featuredForStage.length >= 3
+        ? featuredForStage[2]
+        : (featuredForStage.length >= 2 ? featuredForStage[1] : null);
     const gridMetrics = visible.filter(function (m) {
-        return m !== heroMetric && m !== accentMetric;
+        return m !== heroMetric && m !== accentMetric && m !== yearsMetric;
     });
 
     function gridCardHtml(m, secondaryClass) {
@@ -5532,6 +5658,7 @@ function renderImpactMetrics(metrics) {
 }
 
 async function loadImpact() {
+    const loadGen = ++contentLoadGeneration.impact;
     try {
         let metrics = null;
         let usedSupabase = false;
@@ -5549,8 +5676,10 @@ async function loadImpact() {
         if (!usedSupabase) {
             metrics = await mergeImpactFromSources();
         }
+        if (loadGen !== contentLoadGeneration.impact) return;
         currentImpactData = normalizeImpactData(metrics);
         renderImpactMetrics(currentImpactData);
+        notifySectionContentLoaded();
     } catch (error) {
         console.error('Erreur lors du chargement des métriques impact:', error);
         const root = document.getElementById('impactMetricsRoot');
