@@ -234,7 +234,7 @@ function resolveArticlesDataset(options) {
     const hasRemote = Array.isArray(remote) && remote.length > 0;
 
     if (hasRemote) {
-        let resolved = remote.map(function (a) { return Object.assign({}, a); });
+        let resolved = mergeArticleListsPreferRemote(remote, local);
         resolved = applyArticleSeedFeaturedDefaults(resolved, file);
 
         const keys = new Set(resolved.map(getArticleDedupKey));

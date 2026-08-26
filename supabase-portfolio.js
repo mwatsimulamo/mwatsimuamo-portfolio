@@ -81,8 +81,16 @@
     window.persistPortfolioContentToSupabase = async function (contentKey, body) {
         var client = getClient();
         if (!client) return { ok: false, reason: 'no_client' };
-        var sess = await client.auth.getSession();
-        if (!sess.data || !sess.data.session) return { ok: false, reason: 'no_session' };
+        var session = null;
+        if (typeof window.portfolioSbEnsureSession === 'function') {
+            var ensured = await window.portfolioSbEnsureSession();
+            if (ensured && ensured.ok) session = ensured.session;
+        }
+        if (!session) {
+            var sess = await client.auth.getSession();
+            session = sess.data && sess.data.session ? sess.data.session : null;
+        }
+        if (!session) return { ok: false, reason: 'no_session' };
         var row = {
             content_key: contentKey,
             body: body,
@@ -176,6 +184,31 @@
         return { ok: true, session: session };
     };
 
+    window.portfolioSbEnsureSession = async function () {
+        var client = getClient();
+        if (!client) return { ok: false, reason: 'no_client' };
+        if (window.__portfolioSupabaseSession) {
+            return { ok: true, session: window.__portfolioSupabaseSession };
+        }
+        try {
+            var res = await client.auth.getSession();
+            var session = res.data && res.data.session ? res.data.session : null;
+            if (session) {
+                publishAuthState(session);
+                return { ok: true, session: session };
+            }
+            var refreshed = await client.auth.refreshSession();
+            session = refreshed.data && refreshed.data.session ? refreshed.data.session : null;
+            if (session) {
+                publishAuthState(session);
+                return { ok: true, session: session };
+            }
+        } catch (err) {
+            return { ok: false, reason: (err && err.message) ? err.message : 'session_failed' };
+        }
+        return { ok: false, reason: 'no_session' };
+    };
+
     window.subscribeNewsletterEmail = async function (email, lang) {
         var client = getClient();
         if (!client) return { ok: false, reason: 'no_client' };
@@ -242,9 +275,50 @@
         }
     }
 
+    function bootstrapPortfolioAuth() {
+        if (window.__portfolioSupabaseAuthBootstrap) return;
+        window.__portfolioSupabaseAuthBootstrap = true;
+
+        var client = getClient();
+        if (!client) {
+            publishAuthState(null);
+            markAuthReady(null);
+            return;
+        }
+
+        var settled = false;
+        function finish(session) {
+            if (settled) return;
+            settled = true;
+            publishAuthState(session || null);
+            markAuthReady(session || null);
+        }
+
+        var timeout = setTimeout(function () {
+            finish(window.__portfolioSupabaseSession || null);
+        }, 2500);
+
+        client.auth.getSession().then(function (res) {
+            clearTimeout(timeout);
+            var session = res.data && res.data.session ? res.data.session : null;
+            finish(session);
+        }).catch(function () {
+            clearTimeout(timeout);
+            finish(null);
+        });
+
+        client.auth.onAuthStateChange(function (_event, session) {
+            publishAuthState(session || null);
+        });
+    }
+
+    window.initSupabasePortfolioAuth = bootstrapPortfolioAuth;
+
     window.initSupabasePortfolioBar = function () {
         if (sbBarReady) return;
         sbBarReady = true;
+
+        bootstrapPortfolioAuth();
 
         var signInBtn = document.getElementById('sbPortfolioSignIn');
         var signOutBtn = document.getElementById('sbPortfolioSignOut');
@@ -256,8 +330,7 @@
             if (statusEl) statusEl.textContent = text || '';
         }
 
-        function refreshAuthUi(session) {
-            publishAuthState(session || null);
+        function refreshBarUi(session) {
             if (!signInBtn || !signOutBtn || !emailEl || !passEl) return;
             if (session) {
                 signInBtn.style.display = 'none';
@@ -276,21 +349,18 @@
 
         var client = getClient();
         if (!client) {
-            publishAuthState(null);
             setStatus('Supabase non configuré');
-            markAuthReady(null);
             return;
         }
 
-        client.auth.getSession().then(function (res) {
-            var session = res.data && res.data.session ? res.data.session : null;
-            refreshAuthUi(session);
-            markAuthReady(session);
+        window.addEventListener('portfolio-supabase-auth-changed', function (ev) {
+            var session = ev && ev.detail ? ev.detail.session : null;
+            refreshBarUi(session);
         });
 
-        client.auth.onAuthStateChange(function (_event, session) {
-            refreshAuthUi(session);
-        });
+        if (window.__portfolioSupabaseSession) {
+            refreshBarUi(window.__portfolioSupabaseSession);
+        }
 
         if (signInBtn) {
             signInBtn.addEventListener('click', async function () {

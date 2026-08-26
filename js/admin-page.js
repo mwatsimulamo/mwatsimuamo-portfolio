@@ -14,10 +14,6 @@
 
     var authResolved = false;
 
-    function getAuthLoading() {
-        return document.getElementById('adminAuthLoading');
-    }
-
     function getAuthScreen() {
         return document.getElementById('adminAuthScreen');
     }
@@ -27,7 +23,8 @@
     }
 
     function isAuthenticated() {
-        return !!(window.__portfolioSupabaseSession || (typeof supabaseAdminAuthenticated !== 'undefined' && supabaseAdminAuthenticated));
+        return !!(window.__portfolioSupabaseSession
+            || (typeof supabaseAdminAuthenticated !== 'undefined' && supabaseAdminAuthenticated));
     }
 
     function isAuthReady() {
@@ -62,32 +59,18 @@
         if (typeof updateLocalImpactList === 'function') updateLocalImpactList();
     }
 
-    function showLoadingState() {
-        var loading = getAuthLoading();
-        var authScreen = getAuthScreen();
-        var dashboard = getDashboard();
-        document.body.classList.remove('admin-dashboard--ready');
-        if (loading) loading.hidden = false;
-        if (authScreen) authScreen.hidden = true;
-        if (dashboard) dashboard.hidden = true;
-    }
-
     function showAuthScreen() {
-        var loading = getAuthLoading();
         var authScreen = getAuthScreen();
         var dashboard = getDashboard();
         document.body.classList.remove('admin-dashboard--ready');
-        if (loading) loading.hidden = true;
         if (dashboard) dashboard.hidden = true;
         if (authScreen) authScreen.hidden = false;
     }
 
     function showDashboard() {
         if (!isAuthenticated()) return;
-        var loading = getAuthLoading();
         var authScreen = getAuthScreen();
         var dashboard = getDashboard();
-        if (loading) loading.hidden = true;
         if (authScreen) authScreen.hidden = true;
         if (dashboard) dashboard.hidden = false;
         document.body.classList.add('admin-dashboard--ready');
@@ -105,10 +88,6 @@
     };
 
     function resolveAuthUi() {
-        if (!isAuthReady()) {
-            showLoadingState();
-            return;
-        }
         authResolved = true;
         if (isAuthenticated()) {
             showDashboard();
@@ -193,6 +172,10 @@
                 activatePanelForTab(tab);
                 if (tab === 'articles' && typeof ensureArticlesEditableSnapshot === 'function') {
                     ensureArticlesEditableSnapshot();
+                    if (typeof setupArticleCategorySelect === 'function') {
+                        var catEl = document.getElementById('articleCategory');
+                        setupArticleCategorySelect(catEl ? catEl.value : '');
+                    }
                     if (typeof updateLocalArticlesList === 'function') updateLocalArticlesList();
                 } else if (tab === 'projects' && typeof ensureProjectsEditableSnapshot === 'function') {
                     ensureProjectsEditableSnapshot();
@@ -217,7 +200,11 @@
     }
 
     window.initAdminPage = function () {
-        showLoadingState();
+        if (isAuthenticated()) {
+            showDashboard();
+        } else {
+            showAuthScreen();
+        }
         bindTabs();
         bindHeaderActions();
         bindInlineLogin();
@@ -230,8 +217,13 @@
             if (!isAuthReady()) return;
             var session = ev && ev.detail ? ev.detail.session : null;
             if (session) {
+                if (typeof setAdminFromSupabaseSession === 'function') {
+                    setAdminFromSupabaseSession(session);
+                }
                 showDashboard();
-            } else {
+                return;
+            }
+            if (authResolved) {
                 showAuthScreen();
             }
         });

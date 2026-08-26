@@ -81,6 +81,21 @@ function isAdminPage() {
     return !!(document.body && document.body.dataset.page === 'admin');
 }
 
+function hasActiveAdminSession() {
+    return !!(supabaseAdminAuthenticated || window.__portfolioSupabaseSession);
+}
+
+function isSupabaseConfigured() {
+    return !!(window.PORTFOLIO_SUPABASE_URL && window.PORTFOLIO_SUPABASE_ANON_KEY);
+}
+
+/** Ferme un panneau admin modal (index) ; sur /admin le tableau de bord reste visible. */
+function finishAdminOverlaySubmit(panel, sectionId) {
+    if (isAdminPage()) return;
+    if (panel) panel.style.display = 'none';
+    if (sectionId) scrollToSection(sectionId);
+}
+
 // ============================================
 // TOAST NOTIFICATIONS
 // ============================================
@@ -112,6 +127,18 @@ function showToast(message, type = 'success', duration = 2500) {
         clearTimeout(timer);
         removeToast();
     });
+}
+
+function showAdminFormStatus(message, type) {
+    const el = document.getElementById('articleSubmitStatus');
+    if (!el) return;
+    el.textContent = message || '';
+    el.className = 'admin-submit-status' + (type ? (' admin-submit-status--' + type) : '');
+}
+
+function notifyUser(message, type, duration) {
+    showToast(message, type, duration);
+    if (isAdminPage()) showAdminFormStatus(message, type);
 }
 
 /**
@@ -631,7 +658,10 @@ function setAdminUIVisibility(isAdmin) {
 }
 
 function openAdminUnlockFlow() {
-    if (supabaseAdminAuthenticated) {
+    if (hasActiveAdminSession()) {
+        if (window.__portfolioSupabaseSession) {
+            setAdminFromSupabaseSession(window.__portfolioSupabaseSession);
+        }
         if (isAdminPage() && typeof window.showAdminDashboard === 'function') {
             window.showAdminDashboard();
         } else {
@@ -789,6 +819,7 @@ function setSupabaseStripVisibility(visible) {
 function setAdminFromSupabaseSession(session) {
     supabaseAdminAuthenticated = !!session;
     refreshAdminOnlyVisibility();
+    refreshAdminSessionStatus(session);
     if (isAdminPage()) {
         if (session && typeof window.showAdminDashboard === 'function') {
             window.showAdminDashboard();
@@ -798,6 +829,55 @@ function setAdminFromSupabaseSession(session) {
     }
 }
 
+function refreshAdminSessionStatus(session) {
+    const el = document.getElementById('adminSessionStatus');
+    if (!el || !isAdminPage()) return;
+    const active = !!(session || window.__portfolioSupabaseSession);
+    if (active) {
+        const email = session && session.user && session.user.email
+            ? String(session.user.email)
+            : (window.__portfolioSupabaseSession && window.__portfolioSupabaseSession.user && window.__portfolioSupabaseSession.user.email
+                ? String(window.__portfolioSupabaseSession.user.email)
+                : 'Supabase');
+        el.textContent = 'Connecté : ' + email;
+        el.className = 'admin-session-status admin-session-status--ok';
+    } else if (!isSupabaseConfigured()) {
+        el.textContent = 'Supabase non configuré (supabase-config.js)';
+        el.className = 'admin-session-status admin-session-status--warn';
+    } else {
+        el.textContent = 'Supabase configuré — connectez-vous pour publier sur le site';
+        el.className = 'admin-session-status admin-session-status--warn';
+    }
+}
+
+async function ensureAdminSessionForPersist() {
+    if (!isAdminPage()) return false;
+    if (hasActiveAdminSession()) return true;
+    if (!window.__portfolioSupabaseAuthReady) {
+        await new Promise(function (resolve) {
+            if (window.__portfolioSupabaseAuthReady) {
+                resolve();
+                return;
+            }
+            var timer = setTimeout(resolve, 2500);
+            window.addEventListener('portfolio-supabase-auth-ready', function onReady() {
+                clearTimeout(timer);
+                window.removeEventListener('portfolio-supabase-auth-ready', onReady);
+                resolve();
+            });
+        });
+    }
+    if (hasActiveAdminSession()) return true;
+    if (typeof window.portfolioSbEnsureSession === 'function') {
+        const out = await window.portfolioSbEnsureSession();
+        if (out && out.ok && out.session) {
+            setAdminFromSupabaseSession(out.session);
+            return true;
+        }
+    }
+    return hasActiveAdminSession();
+}
+
 /**
  * Initialise la protection admin (page /admin uniquement)
  */
@@ -805,6 +885,7 @@ function initAdminGate() {
     if (!isAdminPage()) return;
     setAdminUIVisibility(!!supabaseAdminAuthenticated);
     setSupabaseStripVisibility(false);
+    refreshAdminSessionStatus(window.__portfolioSupabaseSession || null);
 
     if (window.__portfolioSupabaseSession) {
         setAdminFromSupabaseSession(window.__portfolioSupabaseSession);
@@ -813,6 +894,12 @@ function initAdminGate() {
     window.addEventListener('portfolio-supabase-auth-changed', function (ev) {
         const session = ev && ev.detail ? ev.detail.session : null;
         setAdminFromSupabaseSession(session);
+    });
+
+    window.addEventListener('portfolio-supabase-auth-ready', function (ev) {
+        const session = ev && ev.detail ? ev.detail.session : null;
+        if (session) setAdminFromSupabaseSession(session);
+        else refreshAdminSessionStatus(null);
     });
 }
 
@@ -868,7 +955,9 @@ function initThemeToggle() {
 // ============================================
 document.addEventListener('DOMContentLoaded', function() {
     if (isAdminPage()) {
-        if (typeof window.initSupabasePortfolioBar === 'function') {
+        if (typeof window.initSupabasePortfolioAuth === 'function') {
+            window.initSupabasePortfolioAuth();
+        } else if (typeof window.initSupabasePortfolioBar === 'function') {
             window.initSupabasePortfolioBar();
         }
         initAdminGate();
@@ -1175,11 +1264,10 @@ async function resolveArticlesFromAllSources() {
         })
         : Promise.resolve(null);
     const [remote, file] = await Promise.all([remotePromise, fetchArticlesSeedFile()]);
-    const hasRemote = Array.isArray(remote) && remote.length > 0;
     return resolveArticlesDataset({
         remote: remote,
         file: Array.isArray(file) ? file : [],
-        local: hasRemote ? [] : getLocalArticles()
+        local: getLocalArticles()
     });
 }
 
@@ -1236,7 +1324,7 @@ async function getPortfolioBodyForPersist(contentKey) {
 }
 
 function syncArticlesLocalFromCurrent() {
-    setLocalArticles(currentArticlesData);
+    return setLocalArticles(currentArticlesData);
 }
 
 function syncProjectsLocalFromCurrent() {
@@ -1297,14 +1385,6 @@ function normalizeFeaturedDisplayOrders(articles) {
 }
 
 function sortArticlesForDisplay(a, b) {
-    const aFeatured = !!(a && a.is_featured);
-    const bFeatured = !!(b && b.is_featured);
-    if (aFeatured !== bFeatured) return aFeatured ? -1 : 1;
-    if (aFeatured && bFeatured) {
-        const ao = Number(a.display_order) || 999;
-        const bo = Number(b.display_order) || 999;
-        if (ao !== bo) return ao - bo;
-    }
     return sortArticlesByPublicationDateDesc(a, b);
 }
 
@@ -1356,11 +1436,19 @@ function setCurrentArticlesDataset(articles, options) {
     const opts = options || {};
     const deduped = dedupeArticlesByKey(Array.isArray(articles) ? articles : []);
     const normalized = deduped.map(normalizeArticleRecord);
-    normalizeFeaturedDisplayOrders(normalized);
     currentArticlesData = normalized.sort(sortArticlesForDisplay);
     if (opts.syncCache !== false) {
-        syncArticlesLocalFromCurrent();
+        return syncArticlesLocalFromCurrent();
     }
+    return { ok: true, skipped: true };
+}
+
+/** Enregistre une modification admin et annule les chargements articles obsolètes en cours. */
+function commitArticlesDataset(articles) {
+    if (isAdminPage()) {
+        contentLoadGeneration.articles++;
+    }
+    return setCurrentArticlesDataset(articles);
 }
 
 function setCurrentProjectsDataset(projects) {
@@ -1383,33 +1471,51 @@ function setCurrentExperiencesDataset(experiences) {
  * @returns {Promise<{ok:boolean, reason?:string}>}
  */
 async function notifySupabasePortfolioPersist(contentKey) {
+    function persistMsg(message, type, duration) {
+        if (isAdminPage()) notifyUser(message, type, duration);
+        else showToast(message, type, duration);
+    }
     if (typeof window.persistPortfolioContentToSupabase !== 'function') {
+        persistMsg('Supabase non disponible (script manquant).', 'info', 5000);
         return { ok: false, reason: 'no_client_fn' };
     }
-    if (!isAdminUnlocked()) {
-        showToast('Connectez-vous en mode admin pour enregistrer dans Supabase.', 'info');
+    if (!isSupabaseConfigured()) {
+        persistMsg('Supabase non configuré. Remplissez supabase-config.js pour publier sur le site.', 'info', 6000);
+        return { ok: false, reason: 'no_client' };
+    }
+    const sessionOk = await ensureAdminSessionForPersist();
+    if (!sessionOk) {
+        persistMsg('Connectez-vous sur /admin (email + mot de passe Supabase) pour publier sur le site.', 'info', 6000);
         return { ok: false, reason: 'no_admin' };
     }
     try {
         const body = await getPortfolioBodyForPersist(contentKey);
-        if (!body) return { ok: false, reason: 'no_body' };
+        if (!body) {
+            persistMsg('Rien à enregistrer pour ' + contentKey + '.', 'info');
+            return { ok: false, reason: 'no_body' };
+        }
         const res = await window.persistPortfolioContentToSupabase(contentKey, body);
-        if (!res) return { ok: false, reason: 'no_response' };
+        if (!res) {
+            persistMsg('Supabase : aucune réponse.', 'info');
+            return { ok: false, reason: 'no_response' };
+        }
         if (res.ok) {
             if (typeof window.invalidatePortfolioBodyCache === 'function') {
                 window.invalidatePortfolioBodyCache(contentKey);
             }
-            showToast('Synchronisé sur Supabase.', 'success');
+            persistMsg('Synchronisé sur Supabase.', 'success', 4000);
         } else if (res.reason === 'no_session') {
-            showToast('Session Supabase expirée. Reconnectez-vous via Mode admin.', 'info');
-        } else if (res.reason !== 'no_client') {
-            showToast('Supabase : ' + res.reason, 'info');
+            persistMsg('Session Supabase expirée. Reconnectez-vous sur /admin.', 'info', 6000);
+        } else if (res.reason === 'no_client') {
+            persistMsg('Supabase non configuré. Remplissez supabase-config.js.', 'info', 6000);
+        } else {
+            persistMsg('Supabase : ' + res.reason, 'info', 6000);
         }
         return res;
     } catch (err) {
         console.warn('Supabase persist', err);
         const msg = (err && err.message) ? err.message : 'échec de synchronisation';
-        showToast('Erreur réseau Supabase : ' + msg, 'info');
+        persistMsg('Erreur réseau Supabase : ' + msg, 'info', 6000);
         return { ok: false, reason: msg };
     }
 }
@@ -1736,7 +1842,7 @@ function getArticleEngagement(slug) {
 }
 
 function isAdminUnlocked() {
-    return isAdminPage() && !!supabaseAdminAuthenticated;
+    return isAdminPage() && hasActiveAdminSession();
 }
 
 async function fetchArticleEngagement(slug) {
@@ -2722,7 +2828,7 @@ function refreshArticlesUiFromCurrentData() {
 
 function getArticlesRenderSignature(articles) {
     return (Array.isArray(articles) ? articles : []).map(function (a) {
-        return getArticleDedupKey(a) + ':' + (a.is_featured ? '1' : '0') + ':' + String(a.display_order || '');
+        return getArticleDedupKey(a);
     }).join('|');
 }
 
@@ -2778,8 +2884,14 @@ async function loadArticlesInternal(options) {
     }
 
     try {
-        const allArticles = await resolveArticlesFromAllSources();
+        let allArticles = await resolveArticlesFromAllSources();
         if (loadGen !== contentLoadGeneration.articles) return;
+
+        if (onAdmin && Array.isArray(currentArticlesData) && currentArticlesData.length > 0) {
+            allArticles = dedupeArticlesByKey(
+                mergeArticleListsPreferRemote(currentArticlesData, allArticles)
+            );
+        }
 
         if (allArticles.length === 0) {
             currentArticlesData = [];
@@ -2828,6 +2940,35 @@ async function loadArticlesInternal(options) {
     }
 }
 
+function isDataImageUrl(value) {
+    return typeof value === 'string' && value.indexOf('data:image/') === 0;
+}
+
+function stripDataUrlsFromArticleText(text) {
+    if (!text || typeof text !== 'string') return text;
+    return text
+        .replace(/!\[[^\]]*\]\(data:image\/[^)]+\)/gi, '![image]()')
+        .replace(/data:image\/[a-zA-Z0-9+/.=-]+/gi, '');
+}
+
+function stripArticleForLocalStorage(article) {
+    if (!article || typeof article !== 'object') return article;
+    const clone = Object.assign({}, article);
+    if (isDataImageUrl(clone.image)) delete clone.image;
+    if (clone.content) clone.content = stripDataUrlsFromArticleText(clone.content);
+    return clone;
+}
+
+function prepareArticlesForLocalStorage(articles) {
+    return (Array.isArray(articles) ? articles : []).map(stripArticleForLocalStorage);
+}
+
+function isStorageQuotaError(error) {
+    if (!error) return false;
+    if (error.name === 'QuotaExceededError') return true;
+    return /quota|exceeded/i.test(String(error.message || ''));
+}
+
 /**
  * Récupère les articles stockés dans localStorage
  */
@@ -2842,7 +2983,52 @@ function getLocalArticles() {
 }
 
 function setLocalArticles(articles) {
-    localStorage.setItem('portfolio-articles', JSON.stringify(Array.isArray(articles) ? articles : []));
+    const list = Array.isArray(articles) ? articles : [];
+    try {
+        localStorage.setItem('portfolio-articles', JSON.stringify(list));
+        return { ok: true };
+    } catch (error) {
+        if (!isStorageQuotaError(error)) {
+            console.warn('portfolio-articles localStorage:', error);
+            return { ok: false, reason: 'storage_error' };
+        }
+        try {
+            localStorage.setItem('portfolio-articles', JSON.stringify(prepareArticlesForLocalStorage(list)));
+            return { ok: true, stripped: true };
+        } catch (error2) {
+            try {
+                localStorage.removeItem('portfolio-articles');
+                localStorage.setItem('portfolio-articles', JSON.stringify(prepareArticlesForLocalStorage(list)));
+                return { ok: true, stripped: true, cleared: true };
+            } catch (error3) {
+                console.warn('portfolio-articles localStorage quota:', error3);
+                return { ok: false, reason: 'quota_exceeded' };
+            }
+        }
+    }
+}
+
+async function dataUrlToImageFile(dataUrl, filenamePrefix) {
+    const res = await fetch(String(dataUrl));
+    const blob = await res.blob();
+    const ext = ((blob.type || '').split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, '') || 'jpg';
+    const name = (filenamePrefix || 'cover') + '-' + Date.now() + '.' + ext;
+    return new File([blob], name, { type: blob.type || 'image/jpeg' });
+}
+
+async function uploadArticleCoverImage(dataUrl) {
+    if (!isDataImageUrl(dataUrl)) return dataUrl;
+    if (typeof window.uploadPortfolioInlineImage !== 'function') return dataUrl;
+    const sessionOk = await ensureAdminSessionForPersist();
+    if (!sessionOk) return dataUrl;
+    try {
+        const file = await dataUrlToImageFile(dataUrl, 'article-cover');
+        const up = await window.uploadPortfolioInlineImage(file, { pathPrefix: 'covers' });
+        if (up && up.ok && up.url) return up.url;
+    } catch (err) {
+        console.warn('Upload couverture article:', err);
+    }
+    return dataUrl;
 }
 
 function ensureArticlesEditableSnapshot() {
@@ -2854,35 +3040,55 @@ function normalizeArticleCategory(category) {
     return String(category || '').trim();
 }
 
+function getArticleCategoryDatalist() {
+    return document.getElementById('articleCategoryOptions');
+}
+
+function collectArticleCategorySuggestions() {
+    const fromArticles = (currentArticlesData || [])
+        .map(function (article) { return normalizeArticleCategory(article.category); })
+        .filter(Boolean);
+    const combined = ARTICLE_CATEGORIES.concat(fromArticles);
+    const seen = new Set();
+    return combined.filter(function (cat) {
+        const key = cat.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    }).sort(function (a, b) {
+        return a.localeCompare(b, currentLang === 'en' ? 'en' : 'fr');
+    });
+}
+
 function ensureArticleCategoryOption(value) {
-    const select = document.getElementById('articleCategory');
+    const datalist = getArticleCategoryDatalist();
     const normalized = normalizeArticleCategory(value);
-    if (!select || !normalized) return;
-    const exists = Array.from(select.options).some(function (opt) {
+    if (!datalist || !normalized) return;
+    const exists = Array.from(datalist.options).some(function (opt) {
         return normalizeArticleCategory(opt.value).toLowerCase() === normalized.toLowerCase();
     });
     if (!exists) {
         const option = document.createElement('option');
         option.value = normalized;
-        option.textContent = normalized;
-        select.appendChild(option);
+        datalist.appendChild(option);
     }
 }
 
 function setupArticleCategorySelect(selectedValue) {
-    const select = document.getElementById('articleCategory');
-    if (!select) return;
+    const input = document.getElementById('articleCategory');
+    const datalist = getArticleCategoryDatalist();
+    if (!input) return;
     const current = normalizeArticleCategory(selectedValue);
-    const options = ['<option value="">Sélectionner une catégorie</option>'].concat(
-        ARTICLE_CATEGORIES.map(function (cat) {
-            const selected = current && current.toLowerCase() === cat.toLowerCase() ? ' selected' : '';
-            return `<option value="${escapeAttr(cat)}"${selected}>${escapeHtml(cat)}</option>`;
-        })
-    );
-    select.innerHTML = options.join('');
+    if (datalist) {
+        datalist.innerHTML = collectArticleCategorySuggestions().map(function (cat) {
+            return '<option value="' + escapeAttr(cat) + '"></option>';
+        }).join('');
+    }
     if (current) {
         ensureArticleCategoryOption(current);
-        select.value = current;
+        input.value = current;
+    } else if (selectedValue === '' || selectedValue === undefined || selectedValue === null) {
+        input.value = '';
     }
 }
 
@@ -2988,7 +3194,7 @@ function getArticleDataIndex(article, allArticles) {
 function saveLocalArticle(article) {
     const articles = getLocalArticles();
     articles.push(article);
-    localStorage.setItem('portfolio-articles', JSON.stringify(articles));
+    return setLocalArticles(articles);
 }
 
 /**
@@ -4345,7 +4551,7 @@ function initArticleAdmin() {
         refreshArticleEditorPreview();
     });
     if (authorInput) authorInput.addEventListener('input', refreshArticleEditorPreview);
-    if (categoryInput) categoryInput.addEventListener('change', refreshArticleEditorPreview);
+    if (categoryInput) categoryInput.addEventListener('input', refreshArticleEditorPreview);
     if (contentInput) contentInput.addEventListener('input', refreshArticleEditorPreview);
     if (linkInput) linkInput.addEventListener('input', refreshArticleEditorPreview);
     if (externalDescriptionInput) externalDescriptionInput.addEventListener('input', refreshArticleEditorPreview);
@@ -4354,13 +4560,22 @@ function initArticleAdmin() {
     if (addArticleForm) {
         addArticleForm.addEventListener('submit', async function(e) {
             e.preventDefault();
-            const title = document.getElementById('articleTitle').value;
+            const submitBtn = document.getElementById('articleSubmitBtn');
+            try {
+            const title = String(document.getElementById('articleTitle').value || '').trim();
+            if (!title) {
+                notifyUser('Ajoutez un titre d’article.', 'info', 5000);
+                return;
+            }
             const author = document.getElementById('articleAuthor').value.trim();
             const category = normalizeArticleCategory(document.getElementById('articleCategory').value);
             const content = document.getElementById('articleContent').value.trim() || null;
             const link = document.getElementById('articleLink').value.trim() || null;
             const externalDescription = document.getElementById('articleExternalDescription').value.trim() || null;
-            const image = (window.__articleImageDataUrl && String(window.__articleImageDataUrl).trim()) ? String(window.__articleImageDataUrl).trim() : null;
+            let image = (window.__articleImageDataUrl && String(window.__articleImageDataUrl).trim()) ? String(window.__articleImageDataUrl).trim() : null;
+            if (image && isDataImageUrl(image)) {
+                image = await uploadArticleCoverImage(image);
+            }
             const editingKey = addArticleForm.dataset.editingArticleKey || '';
             const editingIndex = addArticleForm.dataset.editingIndex;
             const slug = editingKey
@@ -4372,13 +4587,13 @@ function initArticleAdmin() {
             const directContent = articleType === 'direct' ? content : null;
             const externalLink = articleType === 'external' ? link : null;
             if (articleType === 'direct' && !author) {
-                showToast('Ajoutez le nom de l’auteur pour un article direct.', 'info');
+                notifyUser('Ajoutez le nom de l’auteur pour un article direct.', 'info', 5000);
                 return;
             }
             if ((articleType === 'direct' && !directContent) || (articleType === 'external' && !externalLink)) {
-                showToast(articleType === 'direct'
+                notifyUser(articleType === 'direct'
                     ? 'Ajoutez le contenu complet de l’article.'
-                    : 'Ajoutez le lien externe de l’article.', 'info');
+                    : 'Ajoutez le lien externe de l’article.', 'info', 5000);
                 return;
             }
             const publishedAt = new Date().toISOString().split('T')[0];
@@ -4391,9 +4606,10 @@ function initArticleAdmin() {
             const oldArticle = editingKey
                 ? (currentArticlesData.find(function (a) { return getArticleDedupKey(a) === editingKey; }) || {})
                 : {};
-            if (wantsFeatured && !oldArticle.is_featured && countFeaturedArticles(currentArticlesData) >= MAX_FEATURED_ARTICLES) {
-                showToast('Maximum ' + MAX_FEATURED_ARTICLES + ' articles à la une.', 'info');
-                return;
+            let applyFeatured = wantsFeatured;
+            if (applyFeatured && !oldArticle.is_featured && countFeaturedArticles(currentArticlesData) >= MAX_FEATURED_ARTICLES) {
+                applyFeatured = false;
+                notifyUser('Maximum ' + MAX_FEATURED_ARTICLES + ' articles à la une — ajouté sans mise en avant.', 'info', 5000);
             }
             const article = {
                 title: title,
@@ -4406,9 +4622,9 @@ function initArticleAdmin() {
                 type: articleType,
                 image: image,
                 date: publicationDate,
-                is_featured: wantsFeatured
+                is_featured: applyFeatured
             };
-            if (wantsFeatured) {
+            if (applyFeatured) {
                 article.display_order = oldArticle.is_featured && Number.isFinite(Number(oldArticle.display_order))
                     ? Number(oldArticle.display_order)
                     : (getFeaturedArticlesSorted(currentArticlesData).reduce(function (max, item) {
@@ -4425,7 +4641,7 @@ function initArticleAdmin() {
                 if (!article.image && old.image) article.image = old.image;
                 if (old.date && !dateFromForm) article.date = old.date;
                 if (old.publishedAt) article.publishedAt = old.publishedAt;
-                if (old.is_featured && !wantsFeatured) {
+                if (old.is_featured && !applyFeatured) {
                     delete article.display_order;
                 }
                 if (dateFromForm && dateFromForm !== old.date) {
@@ -4439,18 +4655,32 @@ function initArticleAdmin() {
                 window.__articleImageDataUrl = '';
                 const submitBtn = document.getElementById('articleSubmitBtn');
                 if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter l\'article';
-                showToast('Article mis à jour !', 'success');
             } else {
                 next = upsertArticleInList(currentArticlesData, '', article);
                 addArticleForm.reset();
                 window.__articleImageDataUrl = '';
-                showToast('Article ajouté avec succès !', 'success');
             }
-            setCurrentArticlesDataset(next);
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enregistrement…';
+            }
+            const localSave = commitArticlesDataset(next);
             refreshArticleEditorPreview();
             const isNewArticle = isNewArticleSubmit;
+            notifyUser(isNewArticle ? 'Article enregistré dans l’admin.' : 'Modifications enregistrées.', 'success', 5000);
+            if (localSave && localSave.stripped) {
+                notifyUser('Cache local allégé (images lourdes). L’article reste en mémoire et sera synchronisé sur Supabase.', 'info', 6000);
+            } else if (localSave && !localSave.ok && localSave.reason === 'quota_exceeded') {
+                notifyUser('Cache local plein — article gardé en session. Publiez sur Supabase pour le sauvegarder durablement.', 'info', 7000);
+            }
+            updateLocalArticlesList();
             const persistRes = await notifySupabasePortfolioPersist('articles');
             refreshArticlesUiFromCurrentData();
+            if (persistRes && !persistRes.ok && isAdminPage() && isSupabaseConfigured()) {
+                if (persistRes.reason === 'no_admin' || persistRes.reason === 'no_session') {
+                    notifyUser('Article visible dans l’admin. Reconnectez-vous à Supabase pour le publier sur le site public.', 'info', 7000);
+                }
+            }
             if (isNewArticle) {
                 const notifyRes = await sendNewsletterForNewArticle(article);
                 if (notifyRes && notifyRes.ok) {
@@ -4475,8 +4705,30 @@ function initArticleAdmin() {
                 }
             }
             updateLocalArticlesList();
-            if (adminPanel) adminPanel.style.display = 'none';
-            scrollToSection('articles');
+            if (isAdminPage()) {
+                setupArticleCategorySelect('');
+                const articleDateEl = document.getElementById('articleDate');
+                if (articleDateEl) articleDateEl.value = new Date().toISOString().split('T')[0];
+                if (typeDirect) typeDirect.checked = true;
+                toggleArticleAdminMode();
+                const submitBtnReset = document.getElementById('articleSubmitBtn');
+                if (submitBtnReset) submitBtnReset.innerHTML = '<i class="fas fa-plus"></i> Ajouter l\'article';
+                refreshArticleEditorPreview();
+                addArticleForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                finishAdminOverlaySubmit(adminPanel, 'articles');
+            }
+            } catch (err) {
+                console.error('Erreur ajout article:', err);
+                notifyUser('Erreur lors de l’enregistrement : ' + ((err && err.message) ? err.message : 'inconnue'), 'info', 7000);
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = addArticleForm.dataset.editingArticleKey
+                        ? '<i class="fas fa-save"></i> Mettre à jour l\'article'
+                        : '<i class="fas fa-plus"></i> Ajouter l\'article';
+                }
+            }
         });
     }
     
@@ -4498,6 +4750,15 @@ function initArticleAdmin() {
                 showToast('Articles locaux effacés.', 'info');
             }
         });
+    }
+    if (isAdminPage()) {
+        setupArticleCategorySelect('');
+        const articleDateEl = document.getElementById('articleDate');
+        if (articleDateEl && !articleDateEl.value) {
+            articleDateEl.value = new Date().toISOString().split('T')[0];
+        }
+        if (typeDirect) typeDirect.checked = true;
+        toggleArticleAdminMode();
     }
     refreshArticleEditorPreview();
 }
@@ -4775,7 +5036,7 @@ function updateLocalArticlesList() {
                 showToast('Maximum ' + MAX_FEATURED_ARTICLES + ' articles à la une.', 'info');
                 return;
             }
-            setCurrentArticlesDataset(result.articles);
+            commitArticlesDataset(result.articles);
             await notifySupabasePortfolioPersist('articles');
             refreshArticlesUiFromCurrentData();
         });
@@ -4784,7 +5045,7 @@ function updateLocalArticlesList() {
         btn.addEventListener('click', async function () {
             const index = parseInt(btn.getAttribute('data-index'), 10);
             const next = moveFeaturedArticleAtIndex(currentArticlesData, index, 'up');
-            setCurrentArticlesDataset(next);
+            commitArticlesDataset(next);
             await notifySupabasePortfolioPersist('articles');
             refreshArticlesUiFromCurrentData();
         });
@@ -4793,7 +5054,7 @@ function updateLocalArticlesList() {
         btn.addEventListener('click', async function () {
             const index = parseInt(btn.getAttribute('data-index'), 10);
             const next = moveFeaturedArticleAtIndex(currentArticlesData, index, 'down');
-            setCurrentArticlesDataset(next);
+            commitArticlesDataset(next);
             await notifySupabasePortfolioPersist('articles');
             refreshArticlesUiFromCurrentData();
         });
@@ -4817,7 +5078,7 @@ function updateLocalArticlesList() {
                 if (articleSubmitBtn) articleSubmitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter l\'article';
             }
             const next = currentArticlesData.filter(function (_, i) { return i !== index; });
-            setCurrentArticlesDataset(next);
+            commitArticlesDataset(next);
             await notifySupabasePortfolioPersist('articles');
             refreshArticlesUiFromCurrentData();
             showToast('Article supprimé.', 'info');
@@ -4905,8 +5166,7 @@ function initProjectAdmin() {
             await notifySupabasePortfolioPersist('projects');
             loadProjects();
             updateLocalProjectsList();
-            if (adminPanel) adminPanel.style.display = 'none';
-            scrollToSection('projets');
+            finishAdminOverlaySubmit(adminPanel, 'projets');
         });
     }
     
@@ -5065,8 +5325,7 @@ function initExperienceAdmin() {
             await notifySupabasePortfolioPersist('experiences');
             loadExperiences();
             updateLocalExperiencesList();
-            if (adminPanel) adminPanel.style.display = 'none';
-            scrollToSection('experiences');
+            finishAdminOverlaySubmit(adminPanel, 'experiences');
         });
     }
     if (exportBtn) {
@@ -5240,7 +5499,7 @@ function removeArticleAtIndex(index) {
     if (!confirm(`Supprimer "${title}" ?`)) return;
     const next = currentArticlesData.slice();
     next.splice(index, 1);
-    setCurrentArticlesDataset(next);
+    commitArticlesDataset(next);
     notifySupabasePortfolioPersist('articles').then(function () {
         refreshArticlesUiFromCurrentData();
         showToast('Article supprimé.', 'info');
@@ -5379,8 +5638,7 @@ function initSkillsAdmin() {
             await notifySupabasePortfolioPersist('skills');
             loadSkills();
             updateLocalSkillsList();
-            if (adminPanel) adminPanel.style.display = 'none';
-            scrollToSection('competences');
+            finishAdminOverlaySubmit(adminPanel, 'competences');
         });
     }
 
@@ -5584,9 +5842,11 @@ function getImpactIntroText() {
 
 function getImpactTenureMetric(metrics) {
     const visible = getPublicImpactMetrics(metrics);
-    return visible.find(function (m) { return m.id === 'impact-years'; })
-        || visible.find(function (m) { return /year/i.test(String(m.label || '')); })
-        || null;
+    return visible.find(function (m) { return m.id === 'impact-years'; }) || null;
+}
+
+function isImpactTenureMetric(metric) {
+    return !!(metric && metric.id === 'impact-years');
 }
 
 function renderImpactHeadTenure(metric) {
@@ -5614,14 +5874,16 @@ function renderImpactMetrics(metrics) {
     const yearsMetric = getImpactTenureMetric(metrics);
     renderImpactHeadTenure(yearsMetric);
 
-    const visible = getPublicImpactMetrics(metrics);
+    const visible = getPublicImpactMetrics(metrics).filter(function (m) {
+        return !isImpactTenureMetric(m);
+    });
     if (!visible.length) {
         root.innerHTML = '';
         return;
     }
 
     const featuredForStage = visible.filter(function (m) {
-        return m.is_featured && m !== yearsMetric;
+        return m.is_featured;
     });
 
     const heroMetric = featuredForStage.length ? featuredForStage[0] : null;
@@ -5629,7 +5891,7 @@ function renderImpactMetrics(metrics) {
         ? featuredForStage[2]
         : (featuredForStage.length >= 2 ? featuredForStage[1] : null);
     const gridMetrics = visible.filter(function (m) {
-        return m !== heroMetric && m !== accentMetric && m !== yearsMetric;
+        return m !== heroMetric && m !== accentMetric;
     });
 
     function gridCardHtml(m, secondaryClass) {

@@ -59,6 +59,9 @@ coverage/
 *.bak
 *.backup
 
+# Documentation privée (portfolio non open source)
+README.md
+
 # Fichiers personnels (optionnel — décommentez si besoin)
 # assets/images/profile.jpg
 # assets/cv/cv.pdf

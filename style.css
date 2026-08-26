@@ -3641,6 +3641,30 @@ body[data-theme='dark'] .newsletter-status--error {
     gap: var(--spacing-sm);
     flex-wrap: wrap;
     margin-top: var(--spacing-md);
+    align-items: center;
+}
+
+body[data-page="admin"] .toast-container {
+    top: var(--spacing-md);
+    bottom: auto;
+    z-index: 100000;
+}
+
+.admin-submit-status {
+    flex: 1 1 100%;
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    min-height: 1.25rem;
+}
+
+.admin-submit-status--success {
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
+.admin-submit-status--info {
+    color: #b45309;
 }
 
 .admin-article-item--editing {
@@ -4050,11 +4074,19 @@ body[data-theme='dark'] .newsletter-status--error {
 
 .admin-auth-loading {
     min-height: 100vh;
-    display: flex;
+    display: none;
     align-items: center;
     justify-content: center;
     padding: var(--spacing-lg);
     background: var(--bg-secondary);
+}
+
+.admin-auth-loading:not([hidden]) {
+    display: flex;
+}
+
+.admin-auth-loading[hidden] {
+    display: none !important;
 }
 
 .admin-auth-loading-inner {
@@ -4099,8 +4131,22 @@ body[data-theme='dark'] .newsletter-status--error {
     margin-top: 0.25rem;
 }
 
-body.admin-dashboard--ready #adminAuthScreen,
-body.admin-dashboard--ready #adminAuthLoading {
+.admin-session-status {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin: 0 0 0.65rem;
+    line-height: 1.35;
+}
+
+.admin-session-status--ok {
+    color: var(--primary-color);
+}
+
+.admin-session-status--warn {
+    color: #b45309;
+}
+
+body.admin-dashboard--ready #adminAuthScreen {
     display: none !important;
 }
 
