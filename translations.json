@@ -214,6 +214,14 @@
         "org": "Programme des ambassadeurs, Cardano",
         "proof": "Annuaire officiel"
       }
+    },
+    "field": {
+      "title": "Sur le terrain, à Goma",
+      "intro": "Ateliers et sessions Cardano avec les étudiants et les équipes de la ville.",
+      "atelier": "Atelier pratique",
+      "session": "Ouverture du programme",
+      "gouvernance": "Session sur la gouvernance Cardano",
+      "groupe": "Cardano Learning & Research, 2026"
     }
   },
   "en": {
@@ -431,6 +439,14 @@
         "org": "Ambassador Program, Cardano",
         "proof": "Official directory"
       }
+    },
+    "field": {
+      "title": "In the field, in Goma",
+      "intro": "Cardano workshops and sessions with the city's students and teams.",
+      "atelier": "Hands-on workshop",
+      "session": "Programme opening",
+      "gouvernance": "Session on Cardano governance",
+      "groupe": "Cardano Learning & Research, 2026"
     }
   }
 }

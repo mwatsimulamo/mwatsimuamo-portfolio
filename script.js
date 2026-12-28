@@ -1542,15 +1542,10 @@ async function addCuratedProjects(projects) {
         return projects;
     }
     const cleanUrl = function (url) { return String(url || '').trim().toLowerCase().replace(/\/+$/, ''); };
-    const dead = (extra.deadLinks || []).map(cleanUrl);
-    const repositories = extra.repositories || {};
-    const moved = extra.movedLinks || {};
+    // Clé = lien de démo encore enregistré dans la base : le corriger dans l'admin désactive la mise à jour.
+    const updates = extra.updates || {};
     const list = projects.map(function (p) {
-        const copy = Object.assign({}, p);
-        if (dead.includes(cleanUrl(copy.demo))) copy.demo = '';
-        if (moved[cleanUrl(copy.demo)]) copy.demo = moved[cleanUrl(copy.demo)];
-        if (!copy.github && repositories[copy.title]) copy.github = repositories[copy.title];
-        return copy;
+        return Object.assign({}, p, updates[cleanUrl(p.demo)]);
     });
     (extra.projects || []).forEach(function (p) {
         const known = projects.some(function (q) {
@@ -2358,9 +2353,10 @@ function createProjectCard(project, projectIndex) {
     `;
     imageHTML += '</div>';
 
-    const techText = (Array.isArray(project.technologies) ? project.technologies : [])
-        .map(sanitizeTechLabel).filter(Boolean).join(', ');
-    const techRowHTML = techText ? `<p class="project-tech">${escapeHtml(techText)}</p>` : '';
+    const techItems = (Array.isArray(project.technologies) ? project.technologies : [])
+        .map(sanitizeTechLabel).filter(Boolean).slice(0, 5)
+        .map(function (tech) { return `<li>${escapeHtml(tech)}</li>`; }).join('');
+    const techRowHTML = techItems ? `<ul class="project-tech">${techItems}</ul>` : '';
 
     const t = translations[currentLang] && translations[currentLang].projects ? translations[currentLang].projects : {};
     const codeText = t.viewCode || 'Code';
@@ -2652,6 +2648,9 @@ function mergeExperiencesListsPreferLocal(local, remote) {
  */
 function getExperienceIconClass(exp) {
     const hay = ((exp.title || '') + ' ' + (exp.organization || '')).toLowerCase();
+    if (/stake ?pool|validator|validateur/.test(hay)) return 'fas fa-server';
+    if (/ambassad/.test(hay)) return 'fas fa-bullhorn';
+    if (/open source/.test(hay)) return 'fas fa-code-branch';
     if (/review|reviewer|milestone|audit/.test(hay)) return 'fas fa-clipboard-check';
     if (/train|formateur|speaker|hub|education/.test(hay)) return 'fas fa-chalkboard-teacher';
     if (/moderat|community|communaut/.test(hay)) return 'fas fa-users';
@@ -2722,6 +2721,7 @@ function createExperienceItem(exp, expIndex) {
 
     item.innerHTML = `
         <div class="experience-card-top">
+            <span class="card-icon" aria-hidden="true"><i class="${getExperienceIconClass(exp)}"></i></span>
             <div class="experience-card-heading">
                 <h3 class="experience-title">${escapeHtml(sanitizeDisplayDashes(localizeContent(exp.title)))}</h3>
                 ${orgHtml}
@@ -3856,13 +3856,15 @@ function renderSkillsCategoriesGrid(skillsData) {
         }).map(function (skill) {
             // Seules les certifications renvoient vers une preuve ; les autres liens mènent au site de l'outil.
             const url = meta.certifications ? String(skill.link || '').trim() : '';
-            return '<li>' + (/^https?:/i.test(url)
+            const icon = String(skill.icon || '').toLowerCase();
+            const iconHtml = '<i class="' + (/^fa[bs] fa-[a-z0-9-]+$/.test(icon) ? icon : meta.icon) + '" aria-hidden="true"></i>';
+            return '<li>' + iconHtml + (/^https?:/i.test(url)
                 ? '<a href="' + escapeAttr(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(skill.name) + '</a>'
                 : escapeHtml(skill.name)) + '</li>';
         }).join('');
         const card = document.createElement('div');
-        card.className = 'skill-row' + (meta.certifications ? ' skill-row--proofs' : '');
-        card.innerHTML = '<h3>' + escapeHtml(getSkillCategoryLabel(meta.labelKey)) + '</h3><ul>' + names + '</ul>';
+        card.className = 'skill-card' + (meta.certifications ? ' skill-card--proofs' : '');
+        card.innerHTML = '<h3><span class="card-icon" aria-hidden="true"><i class="' + meta.icon + '"></i></span>' + escapeHtml(getSkillCategoryLabel(meta.labelKey)) + '</h3><ul>' + names + '</ul>';
 
         grid.appendChild(card);
     });

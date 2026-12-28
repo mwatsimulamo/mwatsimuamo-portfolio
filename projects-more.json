@@ -5,7 +5,7 @@
       "title": "Cardano Impact DRC",
       "demo": "https://www.cardanoimpactdrc.org/fr",
       "github": "https://github.com/mwatsimulamo/cardanoimpactdrc",
-      "image": "https://www.cardanoimpactdrc.org/accueil/session-groupe.jpg",
+      "image": "assets/images/projects/cardano-impact-drc.jpg",
       "cardano": true,
       "technologies": [
         "Next.js",
@@ -45,13 +45,22 @@
       }
     }
   ],
-  "repositories": {
-    "YnukaLabs": "https://github.com/jacquesmasuruku2/ynukalabs"
-  },
-  "deadLinks": [
-    "https://docs-topaz-tau-22.vercel.app/"
-  ],
-  "movedLinks": {
-    "https://wenze-beta.vercel.app": "https://wenze-vhzs.vercel.app/annonces"
+  "updates": {
+    "https://wenze-beta.vercel.app": {
+      "title": "Wenze (Uhakika)",
+      "demo": "https://wenze-vhzs.vercel.app/annonces",
+      "image": "assets/images/projects/wenze-uhakika.jpg",
+      "description": {
+        "fr": "Le marché en ligne de Goma : trouver un produit, rencontrer le vendeur, vérifier, puis payer en cash ou par mobile money.",
+        "en": "Goma's online market: find a product, meet the seller, check it, then pay in cash or by mobile money."
+      }
+    },
+    "https://www.ynukalabs.com": {
+      "image": "assets/images/projects/ynukalabs.jpg",
+      "github": "https://github.com/jacquesmasuruku2/ynukalabs"
+    },
+    "https://docs-topaz-tau-22.vercel.app": {
+      "demo": ""
+    }
   }
 }
