@@ -228,15 +228,17 @@ html { scrollbar-color: auto; }
 .ledger li:hover { border-color: var(--accent); }
 .ledger strong { margin-top: 1rem; font-size: 1.1rem; font-weight: 700; line-height: 1.25; }
 .ledger-org { margin: 0.2rem 0 0.9rem; font-size: 0.95rem; line-height: 1.4; color: var(--ink-soft); }
-.ledger a { margin-top: auto; font-size: 0.95rem; }
-.ledger a, .experience-link, .experience-toggle, .project-links button {
+.ledger-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-top: auto; }
+.ledger a, .ledger button { font-size: 0.95rem; }
+.ledger button { padding: 0; border: 0; font-family: inherit; line-height: inherit; background: none; cursor: pointer; }
+.ledger a, .ledger button, .experience-link, .experience-toggle, .project-links button {
     color: var(--accent);
     font-weight: 600;
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
 }
-.ledger a:hover, .experience-link:hover, .experience-toggle:hover, .project-links button:hover { color: var(--accent); text-decoration-thickness: 2px; }
+.ledger a:hover, .ledger button:hover, .experience-link:hover, .experience-toggle:hover, .project-links button:hover { color: var(--accent); text-decoration-thickness: 2px; }
 
 /* ---- Chiffres ---- */
 .impact-layout { display: grid; grid-template-columns: 1fr; gap: 1.5rem; }

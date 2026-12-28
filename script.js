@@ -2496,6 +2496,41 @@ function renderExperiencesPage(page) {
 }
 
 /**
+ * Un rôle déjà présenté en haut de page (même lien) n'est pas répété dans les expériences :
+ * son texte s'ouvre depuis sa carte. Safrochain passe en fin de liste.
+ */
+function moveCurrentRolesToLedger(experiences) {
+    const cards = Array.from(document.querySelectorAll('.ledger li'));
+    if (!cards.length) return experiences;
+
+    const normalize = function (url) { return String(url || '').trim().replace(/\/+$/, '').toLowerCase(); };
+    const roles = new Map(cards.map(function (card) {
+        const old = card.querySelector('button');
+        if (old) old.remove();
+        return [normalize(card.querySelector('a').getAttribute('href')), card];
+    }));
+
+    const others = experiences.filter(function (exp) {
+        const card = roles.get(normalize(exp.link));
+        if (!card) return true;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = getTranslationStringByPath('projects.descriptionBtn') || 'Détails';
+        button.addEventListener('click', function () {
+            openProjectDescriptionModal(
+                sanitizeDisplayDashes(localizeContent(exp.title)),
+                '',
+                formatDescriptionAsParagraphs(sanitizeDisplayDashes(localizeContent(exp.description)))
+            );
+        });
+        card.querySelector('.ledger-links').appendChild(button);
+        return false;
+    });
+    const isSafrochain = function (exp) { return /safrochain/i.test(exp.organization || ''); };
+    return others.filter(function (exp) { return !isSafrochain(exp); }).concat(others.filter(isSafrochain));
+}
+
+/**
  * Charge les expériences depuis experiences.json et localStorage, puis affiche la page 1
  */
 async function loadExperiences() {
@@ -2545,7 +2580,7 @@ async function loadExperiences() {
         const deduped = mergeExperiencesListsPreferLocal([], all);
         currentExperiencesData = deduped.map(function (e) { return { ...e }; });
         if (listEl) {
-            listEl._allData = deduped;
+            listEl._allData = moveCurrentRolesToLedger(deduped);
             renderExperiencesPage(1);
             refreshAdminOnlyVisibility();
         }
