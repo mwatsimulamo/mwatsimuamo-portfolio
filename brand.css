@@ -286,12 +286,11 @@ body[data-theme='dark'] .impact-list--main .impact-item:nth-child(4n) { backgrou
 .project-links button { padding: 0.5rem 0.4rem; border-color: transparent; text-decoration: underline; color: var(--accent); }
 
 /* ---- Terrain ---- */
-.field-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, 230px); gap: 1rem; margin-top: 1.75rem; }
-.field-grid figure { position: relative; margin: 0; border-radius: 16px; overflow: hidden; background: var(--tint); }
-.field-grid figure:first-child { grid-row: span 2; }
-.field-grid figure:nth-child(4) { grid-column: 2 / 4; }
+.field-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: 270px 320px; gap: 1rem; margin-top: 1.75rem; }
+.field-grid figure { grid-column: span 2; position: relative; margin: 0; border-radius: 16px; overflow: hidden; background: var(--tint); }
+.field-grid figure:nth-child(n + 4) { grid-column: span 3; }
 .field-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.field-grid figure:first-child img { object-position: 53% center; }
+.field-grid figure:first-child img { object-position: 53% 35%; }
 .field-grid figure:nth-child(4) img { object-position: center 78%; }
 .field-grid figcaption { position: absolute; left: 0.75rem; bottom: 0.75rem; max-width: calc(100% - 1.5rem); padding: 0.35rem 0.7rem; border-radius: 8px; font-size: 0.9rem; font-weight: 600; color: #15181c; background: var(--sun); }
 
@@ -414,6 +413,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); outline
     .skill-card--proofs ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 1080px) {
+    .field-grid { grid-template-rows: 180px 220px; }
     .projects-grid, .services-grid, .ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 960px) {

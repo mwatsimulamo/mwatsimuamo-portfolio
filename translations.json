@@ -221,7 +221,8 @@
       "ecosysteme": "L'écosystème Cardano",
       "accompagnement": "Accompagnement pratique",
       "cas-usage": "Cas d'utilisation de la blockchain",
-      "groupe": "Cardano Learning & Research, 2026"
+      "groupe": "Cardano Learning & Research, 2026",
+      "debutants": "Cardano for Beginners, ISDR-GL"
     }
   },
   "en": {
@@ -446,7 +447,8 @@
       "ecosysteme": "The Cardano ecosystem",
       "accompagnement": "Hands-on support",
       "cas-usage": "Blockchain use cases",
-      "groupe": "Cardano Learning & Research, 2026"
+      "groupe": "Cardano Learning & Research, 2026",
+      "debutants": "Cardano for Beginners, ISDR-GL"
     }
   }
 }
