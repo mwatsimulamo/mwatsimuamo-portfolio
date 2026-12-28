@@ -3838,6 +3838,9 @@ function getSkillCountLabel(count, isCertification) {
     return count + ' ' + (count <= 1 ? one : many);
 }
 
+// Compétences enregistrées dans la base mais masquées sur la page publique.
+const HIDDEN_SKILLS = ['project catalyst', 'plutus'];
+
 /**
  * Affiche la grille des catégories (vue principale).
  */
@@ -3851,7 +3854,9 @@ function renderSkillsCategoriesGrid(skillsData) {
         if (!meta) return;
 
         const skills = skillsData[categoryKey] || [];
-        const names = skills.slice().sort(function (a, b) {
+        const names = skills.filter(function (skill) {
+            return !HIDDEN_SKILLS.includes(String(skill.name || '').trim().toLowerCase());
+        }).sort(function (a, b) {
             return (Number(b.level) || 0) - (Number(a.level) || 0);
         }).map(function (skill) {
             // Seules les certifications renvoient vers une preuve ; les autres liens mènent au site de l'outil.
@@ -3860,7 +3865,7 @@ function renderSkillsCategoriesGrid(skillsData) {
             const iconHtml = '<i class="' + (/^fa[bs] fa-[a-z0-9-]+$/.test(icon) ? icon : meta.icon) + '" aria-hidden="true"></i>';
             return '<li>' + iconHtml + (/^https?:/i.test(url)
                 ? '<a href="' + escapeAttr(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(skill.name) + '</a>'
-                : escapeHtml(skill.name)) + '</li>';
+                : '<span>' + escapeHtml(skill.name) + '</span>') + '</li>';
         }).join('');
         const card = document.createElement('div');
         card.className = 'skill-card' + (meta.certifications ? ' skill-card--proofs' : '');
