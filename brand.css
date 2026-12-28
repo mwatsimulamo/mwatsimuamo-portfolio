@@ -517,5 +517,6 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); outline
 .project-desc-modal-overlay, .project-desc-modal-overlay * { transition: none; animation: none; }
 
 /* ---- Lecture d'un article ---- */
-#articleReaderTitle { max-width: 48rem; margin: 1.5rem 0 1rem; font-size: clamp(1.8rem, 3.5vw, 2.6rem); font-stretch: 112%; line-height: 1.1; letter-spacing: -0.02em; }
-.article-reader-body { max-width: 44rem; font-size: 1.0625rem; line-height: 1.65; }
+
+.article-page-container { max-width: 72rem; }
+.article-engagement { max-width: 42rem; margin: 3rem auto 0; padding-top: 1.5rem; border-color: var(--line); }

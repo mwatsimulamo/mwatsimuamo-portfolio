@@ -171,9 +171,10 @@
                 add(validUrl(item.link), 'Un lien complet', 'Sans lien', true);
                 add(item.description, 'Un résumé d’une ou deux phrases', 'Sans résumé');
             } else {
-                var count = words(item.content);
+                var count = window.articleWordCount(item.content);
                 add(count, 'Le texte de l’article', 'Sans texte', true);
-                if (count) add(count >= 150, plural(count, 'mot', 'mots') + ', environ ' + Math.max(1, Math.round(count / 200)) + ' min de lecture', 'Très court');
+                add(item.description, 'Un résumé qui donne envie', 'Sans résumé');
+                if (count) add(count >= 150, plural(count, 'mot', 'mots') + ', environ ' + window.articleReadingMinutes(item.content) + ' min de lecture', 'Très court');
             }
             add(item.category, 'Une catégorie', 'Sans catégorie');
             add(item.image, 'Une image de couverture', 'Sans image');
@@ -204,6 +205,28 @@
             add(isTranslated(item.label), 'Traduit en français et en anglais', 'À traduire');
         }
         return list;
+    }
+
+    /** Règles d'écriture web classiques : une idée par paragraphe, des intertitres, des phrases courtes. */
+    function writingTips(item) {
+        var tips = [];
+        var add = function (ok, label) { tips.push({ ok: ok, label: label }); };
+        if (item.title) add(item.title.length <= 70, item.title.length <= 70 ? 'Titre de bonne longueur' : 'Titre plus court (' + item.title.length + ' signes, 70 au plus pour Google)');
+        var body = new DOMParser().parseFromString(window.articleToEditorHtml(item.content), 'text/html').body;
+        var count = window.articleWordCount(item.content);
+        if (count < 80) return tips;
+        if (count > 300) add(body.querySelectorAll('h2,h3').length >= Math.floor(count / 400) + 1, 'Des titres de partie, un tous les 300 mots environ');
+        var paragraphs = Array.from(body.querySelectorAll('p'));
+        var heavy = paragraphs.filter(function (p) { return words(p.textContent) > 110; }).length;
+        add(!heavy, heavy ? 'Couper ' + plural(heavy, 'paragraphe trop long', 'paragraphes trop longs') : 'Des paragraphes courts');
+        var sentences = paragraphs.map(function (p) { return p.textContent; }).join(' ').split(/[.!?…]+\s/).filter(function (t) { return words(t) > 2; });
+        var long = sentences.filter(function (t) { return words(t) > 35; }).length;
+        add(!long, long ? 'Alléger ' + plural(long, 'phrase de plus de 35 mots', 'phrases de plus de 35 mots') : 'Des phrases faciles à lire');
+        if (count > 400) add(!!body.querySelector('img,table,blockquote,aside,[data-youtube]'), 'Une image, une citation ou un encadré pour respirer');
+        var blind = Array.from(body.querySelectorAll('img')).filter(function (img) { return !img.alt; }).length;
+        if (body.querySelector('img')) add(!blind, blind ? 'Décrire ' + plural(blind, 'image', 'images') : 'Images décrites');
+        add(!!body.querySelector('a'), 'Un lien vers une source ou la suite');
+        return tips;
     }
 
     function others(section, item) {
@@ -533,7 +556,7 @@
         document.querySelector('[data-check="' + editor + '"]').innerHTML =
             (editor === 'skills' ? '<div class="admin-logo-preview">' + (logo && logo.indexOf(' ') < 0
                 ? '<img src="assets/images/skills/' + logo + '" alt="">' : '<b>' + escapeHtml((item.name || '?').charAt(0).toUpperCase()) + '</b>') + '</div>' : '') +
-            '<h3>' + (ready ? 'Prêt à publier' : 'Il manque l’essentiel') + '</h3><ul>' + list.map(function (c) {
+            '<h3>' + (ready ? 'Prêt à publier' : 'Il manque l’essentiel') + '</h3><ul>' + list.concat(editor === 'articles' && item.type !== 'external' ? writingTips(item) : []).map(function (c) {
                 return '<li class="' + (c.ok ? 'is-ok' : c.must ? 'is-must' : 'is-nice') + '"><i class="fas ' + (c.ok ? 'fa-check' : c.must ? 'fa-xmark' : 'fa-minus') + '" aria-hidden="true"></i>' +
                     '<span>' + escapeHtml(c.label) + (c.ok || c.must ? '' : ' <small>conseillé</small>') + '</span></li>';
             }).join('') + '</ul>';
@@ -561,7 +584,7 @@
 
     function draftFields(section) {
         return Array.from($(SECTIONS[section].form).elements).filter(function (el) {
-            return el.id && el.type !== 'file' && el.type !== 'submit' && el.type !== 'button';
+            return el.id && el.id !== 'editorStyle' && el.type !== 'file' && el.type !== 'submit' && el.type !== 'button';
         });
     }
 

@@ -40,6 +40,7 @@
     <style>@import url("style.css") layer(base);</style>
     <!-- Page publique uniquement (admin.html ne charge pas ce fichier) -->
     <link rel="stylesheet" href="brand.css">
+    <link rel="stylesheet" href="article.css">
 </head>
 <body data-page="public" data-theme="light">
     <script>
@@ -440,27 +441,15 @@
     </div>
 
     <!-- Lecture d'article en page complète -->
+    <div class="article-progress" id="articleProgress" aria-hidden="true"></div>
     <section id="articlePageSection" class="section article-page" style="display: none;" aria-labelledby="articleReaderTitle">
         <div class="container article-page-container">
             <div class="article-page-header">
                 <button type="button" class="btn btn-secondary" id="articleReaderClose">
-                    <i class="fas fa-arrow-left"></i> Retour aux articles
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i> <span data-i18n="articles.back">Retour aux articles</span>
                 </button>
             </div>
-            <h1 class="project-desc-modal-title" id="articleReaderTitle"></h1>
-            <div class="article-reader-meta">
-                <span id="articleReaderDate"></span>
-                <div class="article-reader-meta-actions">
-                    <button type="button" class="btn btn-secondary article-share-btn" id="articleReaderShareBtn">
-                        <i class="fas fa-link"></i> Copier le lien
-                    </button>
-                </div>
-            </div>
-            <div class="article-share-inline">
-                <label for="articleReaderShareLink">Lien à partager</label>
-                <input type="text" id="articleReaderShareLink" readonly>
-            </div>
-            <div class="article-reader-body description-block" id="articleReaderBody"></div>
+            <article id="articleView"></article>
             <div class="article-engagement" id="articleEngagementPanel">
                 <div class="article-engagement-row">
                     <button type="button" class="btn btn-secondary article-like-btn" id="articleLikeBtn">
@@ -484,6 +473,7 @@
                 </form>
                 <div id="articleCommentsList" class="article-comments-list"></div>
             </div>
+            <aside class="article-next" id="articleNext" hidden></aside>
         </div>
     </section>
 
@@ -500,6 +490,8 @@
     <script src="supabase-portfolio.js"></script>
     <script src="js/article-slugs.js"></script>
     <script src="js/markdown-portfolio.js"></script>
+    <script src="js/article-content.js"></script>
+    <script src="js/article-page.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
