@@ -197,8 +197,7 @@ html { scrollbar-color: auto; }
     border: 0;
     border-radius: 0;
     overflow: visible;
-    /* La photo détourée dépasse du panneau plein */
-    background: linear-gradient(var(--panel), var(--panel)) bottom / 100% 68% no-repeat;
+    background: none;
     transform: none;
     animation: none;
 }
@@ -210,21 +209,22 @@ html { scrollbar-color: auto; }
 .ledger { margin: 0; padding: 0; list-style: none; }
 .ledger li {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) 13.5rem;
     gap: 0.25rem 2rem;
     padding: 0.8rem 0;
     border-top: 1px solid var(--line);
 }
 .ledger strong { font-weight: 600; }
+.ledger a { justify-self: end; }
 .ledger span { color: var(--ink-soft); }
-.ledger a, .project-links a, .project-links button, .project-activity, .experience-link, .experience-toggle, .skill-row a {
+.ledger a, .project-links a, .project-links button, .experience-link, .experience-toggle, .skill-row a {
     color: var(--accent);
     font-weight: 500;
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
 }
-.ledger a:hover, .project-links a:hover, .project-links button:hover, .project-activity:hover,
+.ledger a:hover, .project-links a:hover, .project-links button:hover,
 .experience-link:hover, .experience-toggle:hover, .skill-row a:hover { color: var(--accent); text-decoration-thickness: 2px; }
 
 /* ---- Chiffres ---- */
@@ -272,8 +272,6 @@ html { scrollbar-color: auto; }
 .project-role strong { font-weight: 600; }
 .project-role strong::after { content: ' :'; }
 .project-tech { font-size: 0.875rem; }
-.project-activity { align-self: flex-start; font-size: 0.875rem; }
-.project-activity[hidden] { display: none; }
 .project-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; margin-top: auto; padding-top: 0.35rem; }
 .project-links a, .project-links button { min-height: 32px; padding: 0.3rem 0; border: 0; border-radius: 0; font: inherit; font-size: 0.95rem; font-weight: 600; background: none; cursor: pointer; }
 
@@ -432,6 +430,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); outline
     .hero-visual { width: min(74%, 290px); margin: 0 0 0 auto; }
     .hero-actions-row .btn { width: auto; flex: 1 1 9rem; }
     .ledger li { grid-template-columns: 1fr; }
+    .ledger a { justify-self: start; }
     .impact-list--more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .services-grid, .contact-content, .article-filters { grid-template-columns: 1fr; }
     .skill-row { grid-template-columns: 1fr; }

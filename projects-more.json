@@ -7,7 +7,13 @@
       "github": "https://github.com/mwatsimulamo/cardanoimpactdrc",
       "image": "https://www.cardanoimpactdrc.org/accueil/session-groupe.jpg",
       "cardano": true,
-      "technologies": ["Next.js", "React", "TypeScript", "Tailwind CSS", "Supabase"],
+      "technologies": [
+        "Next.js",
+        "React",
+        "TypeScript",
+        "Tailwind CSS",
+        "Supabase"
+      ],
       "description": {
         "fr": "Site du programme Cardano Learning & Research à Goma : inscriptions, équipes de recherche, concours, résultats et rapport 2026.",
         "en": "Website of the Cardano Learning & Research programme in Goma: registration, research teams, contest, results and 2026 report."
@@ -24,7 +30,11 @@
       "github": "https://github.com/seatlock-cardano/seatlock",
       "image": "https://raw.githubusercontent.com/seatlock-cardano/seatlock/master/brand/images/banner.png",
       "cardano": true,
-      "technologies": ["Aiken", "TypeScript", "Mesh SDK"],
+      "technologies": [
+        "Aiken",
+        "TypeScript",
+        "Mesh SDK"
+      ],
       "description": {
         "fr": "Dépôts et billets d'événements bloqués sur Cardano, rendus quand l'invité se présente. Projet open source, sur le réseau de test.",
         "en": "Event deposits and tickets locked on Cardano and returned when the guest shows up. Open source, on the test network."
@@ -38,5 +48,10 @@
   "repositories": {
     "YnukaLabs": "https://github.com/jacquesmasuruku2/ynukalabs"
   },
-  "deadLinks": ["https://docs-topaz-tau-22.vercel.app/"]
+  "deadLinks": [
+    "https://docs-topaz-tau-22.vercel.app/"
+  ],
+  "movedLinks": {
+    "https://wenze-beta.vercel.app": "https://wenze-vhzs.vercel.app/annonces"
+  }
 }
