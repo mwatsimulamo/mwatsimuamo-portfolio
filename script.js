@@ -501,6 +501,11 @@ function navigateToSection(sectionId, options) {
     if (!id) return;
     const section = document.getElementById(id);
     if (!section) return;
+    // Un article ouvert masque toutes les sections
+    if (document.body.classList.contains('article-page-open')) {
+        articleReaderReturnFocus = null;
+        closeArticleReaderModal(true);
+    }
 
     navigationState.intendedSectionId = id;
     navigationState.scrollToken += 1;
@@ -1365,6 +1370,7 @@ function ensureExperiencesEditableSnapshot() {
 function normalizeArticleRecord(article) {
     const clone = Object.assign({}, article);
     clone.slug = getArticleCanonicalSlug(clone);
+    if (clone.title) clone.title = String(clone.title).replace(/^#+\s+/, ''); // titre collé depuis du Markdown
     const bodyText = getArticleInternalBody(clone);
     if (!clone.content && bodyText) clone.content = bodyText;
     if (!clone.type) clone.type = bodyText ? 'direct' : 'external';
@@ -2039,14 +2045,6 @@ function getArticleInternalBody(article) {
     return '';
 }
 
-function articleContentHtml(article) {
-    const full = getArticleInternalBody(article);
-    if (full) return markdownToHtml(full);
-    const legacy = article && article.description && String(article.description).trim() ? String(article.description).trim() : '';
-    if (legacy) return markdownToHtml(legacy);
-    return '<p class="description-para article-empty-state">Le contenu de cet article n’est pas encore disponible.</p>';
-}
-
 function setArticleReaderPageOpen(isOpen) {
     const page = document.getElementById('articlePageSection');
     if (!page) return;
@@ -2058,7 +2056,7 @@ function setArticleReaderPageOpen(isOpen) {
     }
     page.style.display = isOpen ? '' : 'none';
     document.body.classList.toggle('article-page-open', !!isOpen);
-    if (isOpen) window.scrollTo({ top: 0, behavior: 'auto' });
+    if (isOpen) window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function initArticleReaderModal() {
@@ -2072,34 +2070,14 @@ function initArticleReaderModal() {
         });
     }
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') closeArticleReaderModal(true);
+        if (e.key === 'Escape' && !document.querySelector('dialog[open]')) closeArticleReaderModal(true);
     });
-    const shareBtn = document.getElementById('articleReaderShareBtn');
-    const shareLinkEl = document.getElementById('articleReaderShareLink');
     const likeBtn = document.getElementById('articleLikeBtn');
     const reactionsWrap = document.getElementById('articleReactions');
     const commentForm = document.getElementById('articleCommentForm');
     const commentInput = document.getElementById('articleCommentInput');
     const commentName = document.getElementById('articleCommentName');
     const commentsList = document.getElementById('articleCommentsList');
-    if (shareBtn) {
-        shareBtn.addEventListener('click', async function () {
-            const url = shareBtn.getAttribute('data-share-url') || window.location.href;
-            try {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    await navigator.clipboard.writeText(url);
-                    showToast('Lien copié !', 'success');
-                }
-            } catch (err) {
-                showToast('Impossible de copier automatiquement.', 'info');
-            }
-        });
-    }
-    if (shareLinkEl) {
-        shareLinkEl.addEventListener('click', function () {
-            shareLinkEl.select();
-        });
-    }
     if (likeBtn) {
         likeBtn.addEventListener('click', function () {
             if (!currentReaderArticleSlug) return;
@@ -2168,12 +2146,9 @@ function initArticleReaderModal() {
  * Ouverture du lecteur au clic (délégation : évite les soucis de sélecteur CSS / slug et les re-rendus).
  */
 function initArticleListClickDelegation() {
-    const list = document.getElementById('articlesList');
-    if (!list || list.dataset.articleDelegationBound === '1') return;
-    list.dataset.articleDelegationBound = '1';
-    list.addEventListener('click', function (e) {
+    document.addEventListener('click', function (e) {
         const a = e.target.closest('a.article-link-internal[data-article-slug]');
-        if (!a || !list.contains(a)) return;
+        if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
         e.preventDefault();
         const slugAttr = a.getAttribute('data-article-slug');
         if (!slugAttr || !Array.isArray(currentArticlesData)) return;
@@ -2188,43 +2163,33 @@ function initArticleListClickDelegation() {
 
 function openArticleReaderModal(article, pushHistory) {
     const page = document.getElementById('articlePageSection');
-    const titleEl = document.getElementById('articleReaderTitle');
-    const dateEl = document.getElementById('articleReaderDate');
-    const bodyEl = document.getElementById('articleReaderBody');
-    const shareBtn = document.getElementById('articleReaderShareBtn');
-    const shareLinkEl = document.getElementById('articleReaderShareLink');
+    const view = document.getElementById('articleView');
     const closeBtn = document.getElementById('articleReaderClose');
-    if (!page || !titleEl || !bodyEl) return;
-    articleReaderReturnFocus = document.activeElement;
-    titleEl.textContent = article.title || '';
-    const dateText = article.date ? formatArticleDisplayDate(article) : '';
-    const relativeText = article.date ? formatArticleRelativeDate(article) : '';
-    const authorPrefix = currentLang === 'en' ? 'By' : 'Par';
-    const authorText = article.author ? (authorPrefix + ' ' + article.author) : '';
-    const dateLine = [relativeText, dateText].filter(Boolean).join(' · ');
-    dateEl.textContent = [dateLine, authorText].filter(Boolean).join(' — ');
-    const img = article.image
-        ? `<img src="${escapeAttr(article.image)}" alt="${escapeAttr(article.title || 'Article')}" class="article-cover-image" decoding="async" fetchpriority="high">`
-        : '';
-    bodyEl.innerHTML = `${img}${articleContentHtml(article)}`;
-    const shareUrl = getArticleShareUrl(article);
-    if (shareBtn) shareBtn.setAttribute('data-share-url', shareUrl);
-    if (shareLinkEl) shareLinkEl.value = shareUrl;
+    if (!page || !view) return;
+    if (!document.body.classList.contains('article-page-open')) {
+        articleReaderReturnFocus = document.activeElement;
+        siteTitle = document.title;
+    }
+    window.renderArticlePage(view, article);
+    window.renderReadNext(document.getElementById('articleNext'), article);
+    document.title = (article.title || '') + ' | Olivier Mwatsimulamo';
     currentReaderArticleSlug = getArticleCanonicalSlug(article);
     renderReaderEngagement(currentReaderArticleSlug);
     setArticleReaderPageOpen(true);
     if (pushHistory) {
-        history.pushState({ articleSlug: getArticleCanonicalSlug(article) }, '', shareUrl);
+        history.pushState({ articleSlug: getArticleCanonicalSlug(article) }, '', getArticleShareUrl(article));
     }
-    if (closeBtn) closeBtn.focus();
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
 }
+let siteTitle = '';
 
 function closeArticleReaderModal(popHistory) {
     const page = document.getElementById('articlePageSection');
     if (!page || page.style.display === 'none') return;
     setArticleReaderPageOpen(false);
-    const bodyEl = document.getElementById('articleReaderBody');
-    if (bodyEl) bodyEl.innerHTML = '';
+    const view = document.getElementById('articleView');
+    if (view) view.innerHTML = '';
+    if (siteTitle) document.title = siteTitle;
     currentReaderArticleSlug = null;
     if (popHistory) {
         const url = new URL(window.location.href);
@@ -2255,7 +2220,7 @@ function tryOpenArticleFromUrl() {
     if (match && getArticleInternalBody(match)) {
         openArticleReaderModal(match, false);
     } else {
-        setArticleReaderPageOpen(false);
+        closeArticleReaderModal(false);
     }
 }
 
@@ -3108,7 +3073,8 @@ async function uploadArticleCoverImage(dataUrl) {
     const sessionOk = await ensureAdminSessionForPersist();
     if (!sessionOk) return dataUrl;
     try {
-        const file = await dataUrlToImageFile(dataUrl, 'article-cover');
+        let file = await dataUrlToImageFile(dataUrl, 'article-cover');
+        if (typeof window.shrinkImageFile === 'function') file = (await window.shrinkImageFile(file, 1600)).file;
         const up = await window.uploadPortfolioInlineImage(file, { pathPrefix: 'covers' });
         if (up && up.ok && up.url) return up.url;
     } catch (err) {
@@ -3224,7 +3190,7 @@ function applyArticleFiltersAndRender(page) {
         ].map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
         if (metaText.indexOf(query) !== -1) return true;
         if (query.length < 3) return false;
-        return String(getArticleInternalBody(article) || '').toLowerCase().indexOf(query) !== -1;
+        return window.articlePlainText(getArticleInternalBody(article)).toLowerCase().indexOf(query) !== -1;
     });
     listEl._filteredData = filtered;
     buildArticleCategoryFilter(listEl._allData);
@@ -3567,7 +3533,7 @@ async function sendNewsletterForNewArticle(article) {
         shareUrl = window.location.origin + (shareUrl.charAt(0) === '/' ? '' : '/') + shareUrl;
     }
 
-    const excerptSource = article.description || article.content || '';
+    const excerptSource = article.description || window.articlePlainText(article.content);
     const excerpt = String(excerptSource).replace(/\s+/g, ' ').trim().slice(0, 220);
 
     return window.notifyNewsletterNewArticle({
@@ -4676,6 +4642,11 @@ function initArticleAdmin() {
         addArticleForm.addEventListener('submit', async function(e) {
             e.preventDefault();
             const submitBtn = document.getElementById('articleSubmitBtn');
+            const blocker = typeof window.articleEditorBlocker === 'function' ? window.articleEditorBlocker() : '';
+            if (blocker) {
+                notifyUser(blocker, 'info', 5000);
+                return;
+            }
             if (submitBtn) submitBtn.disabled = true;
             try {
             const title = String(document.getElementById('articleTitle').value || '').trim();
@@ -4734,7 +4705,7 @@ function initArticleAdmin() {
                 author: author,
                 category: category || null,
                 content: directContent,
-                description: articleType === 'external' ? externalDescription : null,
+                description: externalDescription,
                 slug: slug,
                 link: externalLink,
                 type: articleType,
@@ -4875,13 +4846,13 @@ function toggleArticleAdminMode() {
     const contentWrap = document.getElementById('articleContentWrap');
     const slugWrap = document.getElementById('articleSlugWrap');
     const linkWrap = document.getElementById('articleLinkWrap');
-    const externalDescriptionWrap = document.getElementById('articleExternalDescriptionWrap');
     const imageWrap = document.getElementById('articleImageWrap');
     if (contentWrap) contentWrap.style.display = isExternal ? 'none' : '';
     if (slugWrap) slugWrap.style.display = isExternal ? 'none' : '';
     if (linkWrap) linkWrap.style.display = isExternal ? '' : 'none';
-    if (externalDescriptionWrap) externalDescriptionWrap.style.display = isExternal ? '' : 'none';
     if (imageWrap) imageWrap.style.display = '';
+    const panel = document.getElementById('adminPanel');
+    if (panel) panel.classList.toggle('is-writing', !isExternal);
 }
 
 function initArticleImageTools() {
@@ -4936,7 +4907,7 @@ function getAdminArticleDraft() {
         author: author,
         category: category,
         content: isExternal ? '' : content,
-        description: isExternal ? externalDescription : '',
+        description: externalDescription,
         type: isExternal ? 'external' : 'direct',
         link: isExternal ? externalLink : null,
         image: (window.__articleImageDataUrl && String(window.__articleImageDataUrl).trim()) ? String(window.__articleImageDataUrl).trim() : null,
@@ -4945,6 +4916,7 @@ function getAdminArticleDraft() {
 }
 
 function refreshArticleEditorPreview() {
+    if (typeof window.syncArticleEditor === 'function') window.syncArticleEditor();
     const emptyEl = document.getElementById('articleEditorPreviewEmpty');
     const cardEl = document.getElementById('articleEditorPreviewCard');
     const titleEl = document.getElementById('articleEditorPreviewTitle');
@@ -4987,7 +4959,7 @@ function refreshArticleEditorPreview() {
     }
 
     const contentSource = draft.content;
-    bodyEl.innerHTML = contentSource ? markdownToHtml(contentSource) : '<p class="description-para">Commencez à écrire le contenu de l’article.</p>';
+    bodyEl.innerHTML = contentSource ? window.renderArticleContent(contentSource) : '<p class="description-para">Commencez à écrire le contenu de l’article.</p>';
 }
 
 function populateArticleAdminForm(article, options) {
@@ -5155,7 +5127,7 @@ function updateLocalArticlesList() {
         const publicUrl = article.type === 'external' ? article.link : getArticleShareUrl(article).replace(/^\?/, '/?');
         return adminItemHtml('articles', article, {
             title: article.title,
-            text: adminExcerpt(article.description || article.content, 130),
+            text: adminExcerpt(article.description || window.articlePlainText(article.content), 130),
             meta: [article.date ? formatDate(article.date) : 'Sans date', article.category].filter(Boolean).join(' · '),
             thumb: adminThumb(article.image, 'fas fa-newspaper'),
             badges: article.is_featured ? ['À la une ' + (featuredIndex + 1)] : [],

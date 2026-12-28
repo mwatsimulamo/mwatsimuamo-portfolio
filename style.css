@@ -5082,14 +5082,8 @@ body[data-theme='dark'] .project-desc-modal-section + .project-desc-modal-sectio
     margin-bottom: 0.9rem;
 }
 
-body.article-page-open #accueil,
-body.article-page-open #apropos,
-body.article-page-open #experiences,
-body.article-page-open #competences,
-body.article-page-open #projets,
-body.article-page-open #articles,
-body.article-page-open #cv,
-body.article-page-open #contact {
+body.article-page-open .section:not(#articlePageSection),
+body.article-page-open #accueil {
     display: none !important;
 }
 
