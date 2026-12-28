@@ -451,27 +451,34 @@
             </div>
             <article id="articleView"></article>
             <div class="article-engagement" id="articleEngagementPanel">
-                <div class="article-engagement-row">
-                    <button type="button" class="btn btn-secondary article-like-btn" id="articleLikeBtn">
-                        <i class="fas fa-heart"></i> J'aime
-                    </button>
-                    <span class="article-like-count" id="articleLikeCount">0</span>
-                    <div class="article-reactions" id="articleReactions">
-                        <button type="button" class="reaction-btn" data-emoji="👍">👍</button>
-                        <button type="button" class="reaction-btn" data-emoji="🔥">🔥</button>
-                        <button type="button" class="reaction-btn" data-emoji="❤️">❤️</button>
-                        <button type="button" class="reaction-btn" data-emoji="👏">👏</button>
-                        <button type="button" class="reaction-btn" data-emoji="🎉">🎉</button>
+                <div class="article-end">
+                    <div class="article-reactions" id="articleReactions" role="group" aria-label="Réactions">
+                        <button type="button" class="article-like-btn" id="articleLikeBtn">
+                            <i class="fas fa-heart" aria-hidden="true"></i> <span data-i18n="articles.like">J’aime</span> <b id="articleLikeCount"></b>
+                        </button>
+                        <button type="button" class="reaction-btn" data-emoji="👍">👍 <b></b></button>
+                        <button type="button" class="reaction-btn" data-emoji="🔥">🔥 <b></b></button>
+                        <button type="button" class="reaction-btn" data-emoji="❤️">❤️ <b></b></button>
+                        <button type="button" class="reaction-btn" data-emoji="👏">👏 <b></b></button>
+                        <button type="button" class="reaction-btn" data-emoji="🎉">🎉 <b></b></button>
                     </div>
+                    <div id="articleShare"></div>
                 </div>
-                <form id="articleCommentForm" class="article-comment-form">
-                    <input type="text" id="articleCommentName" maxlength="80" placeholder="Votre nom (optionnel)">
-                    <textarea id="articleCommentInput" rows="3" maxlength="2000" placeholder="Laisser un commentaire..."></textarea>
-                    <div class="article-comment-actions">
-                        <button type="submit" class="btn btn-primary">Publier le commentaire</button>
-                    </div>
-                </form>
-                <div id="articleCommentsList" class="article-comments-list"></div>
+                <section class="article-comments" aria-labelledby="articleCommentsTitle">
+                    <h2 id="articleCommentsTitle"><span data-i18n="articles.comments">Commentaires</span> <span id="articleCommentsCount"></span></h2>
+                    <form id="articleCommentForm" class="article-comment-form">
+                        <label for="articleCommentInput" data-i18n="articles.commentLabel">Votre commentaire</label>
+                        <textarea id="articleCommentInput" rows="4" maxlength="2000" required></textarea>
+                        <div class="article-comment-foot">
+                            <div>
+                                <label for="articleCommentName" data-i18n="articles.nameLabel">Votre nom (facultatif)</label>
+                                <input type="text" id="articleCommentName" maxlength="80" autocomplete="name">
+                            </div>
+                            <button type="submit" class="btn btn-primary" data-i18n="articles.publish">Publier</button>
+                        </div>
+                    </form>
+                    <div id="articleCommentsList" class="article-comments-list"></div>
+                </section>
             </div>
             <aside class="article-next" id="articleNext" hidden></aside>
         </div>

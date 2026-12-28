@@ -518,5 +518,5 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); outline
 
 /* ---- Lecture d'un article ---- */
 
-.article-page-container { max-width: 72rem; }
-.article-engagement { max-width: 42rem; margin: 3rem auto 0; padding-top: 1.5rem; border-color: var(--line); }
+.article-page-container { max-width: calc(52rem + 2 * var(--gutter, 20px)); }
+.article-engagement { max-width: 52rem; margin: 3rem auto 0; }

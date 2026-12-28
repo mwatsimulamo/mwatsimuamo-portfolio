@@ -66,12 +66,48 @@
         return body.innerHTML;
     };
 
+    /** Signes # et > restés en texte au début d'un paragraphe (certains claviers de téléphone) : titre ou citation. */
+    function readSigns(html) {
+        if (!/<p[^>]*>(#{1,4}|&gt;)\s/.test(html)) return html;
+        var body = parse(html);
+        Array.from(body.children).forEach(function (p) {
+            var first = p.firstChild;
+            var m = p.tagName === 'P' && first && first.nodeType === 3 && first.data.match(/^(#{1,4}|>)\s+/);
+            if (!m || p.textContent.length === m[0].length) return;
+            first.data = first.data.slice(m[0].length);
+            if (m[1] === '>') {
+                var quote = p.previousElementSibling && p.previousElementSibling.dataset.signs ? p.previousElementSibling : body.ownerDocument.createElement('blockquote');
+                quote.dataset.signs = '1';
+                p.replaceWith(quote);
+                quote.append(p);
+            } else {
+                var title = body.ownerDocument.createElement('h' + Math.max(2, m[1].length));
+                title.append.apply(title, Array.from(p.childNodes));
+                p.replaceWith(title);
+            }
+        });
+        body.querySelectorAll('[data-signs]').forEach(function (q) { q.removeAttribute('data-signs'); });
+        return body.innerHTML;
+    }
+
+    /** Langue du texte, pour couper les mots au bon endroit quand il est justifié. */
+    window.articleLanguage = function (content) {
+        var text = ' ' + window.articlePlainText(content).toLowerCase() + ' ';
+        var count = function (re) { return (text.match(re) || []).length; };
+        return count(/ (the|and|of|is|to|in|for)(?= )/g) > count(/ (le|la|les|des|et|est|un|une|pour)(?= )/g) ? 'en' : 'fr';
+    };
+
     /** Ancien article en Markdown : converti pour l'éditeur. */
     window.articleToEditorHtml = function (content) {
         if (!content) return '';
-        if (window.isRichArticle(content)) return window.sanitizeArticleHtml(content);
+        if (window.isRichArticle(content)) return readSigns(window.sanitizeArticleHtml(content));
         var body = parse(markdownToHtml(String(content)));
         body.querySelectorAll('.description-list-marker').forEach(function (el) { el.remove(); });
+        body.querySelectorAll('.description-align').forEach(function (box) {
+            var side = box.className.match(/description-align--(\w+)/)[1];
+            box.querySelectorAll(side === 'justify' ? 'p' : 'p,h1,h2,h3,h4').forEach(function (el) { el.style.textAlign = side; });
+            box.replaceWith.apply(box, Array.from(box.childNodes));
+        });
         body.querySelectorAll('[class*="description-para--"]').forEach(function (el) {
             el.style.textAlign = el.className.match(/description-para--(\w+)/)[1];
         });

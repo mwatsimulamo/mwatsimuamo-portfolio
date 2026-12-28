@@ -163,7 +163,6 @@ function markdownToHtml(md) {
     let codeLang = '';
     let codeLines = [];
     let para = [];
-    let hasRenderedBlock = false;
     const escape = (s) => String(s)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -171,9 +170,8 @@ function markdownToHtml(md) {
         .replace(/"/g, '&quot;');
     const flushPara = () => {
         if (!para.length) return;
-        out.push('<p class="description-para">' + markdownInlineToHtml(para.join('<br>')) + '</p>');
+        out.push('<p class="description-para">' + markdownInlineToHtml(para.join('\n')).replace(/\n/g, '<br>') + '</p>');
         para = [];
-        hasRenderedBlock = true;
     };
     const flushCode = () => {
         if (!inCode) return;
@@ -182,7 +180,6 @@ function markdownToHtml(md) {
         inCode = false;
         codeLang = '';
         codeLines = [];
-        hasRenderedBlock = true;
     };
     const closeLists = () => {
         if (inUl) { out.push('</ul>'); inUl = false; ulMarker = ''; }
@@ -224,7 +221,6 @@ function markdownToHtml(md) {
             flushPara();
             closeLists();
             out.push('<hr class="description-hr">');
-            hasRenderedBlock = true;
             continue;
         }
         const h = trimmed.match(/^(#{1,6})\s+(.+)$/);
@@ -232,14 +228,18 @@ function markdownToHtml(md) {
             flushPara(); closeLists();
             const level = h[1].length;
             out.push(`<h${level}>${markdownInlineToHtml(h[2])}</h${level}>`);
-            hasRenderedBlock = true;
             continue;
         }
-        const bq = trimmed.match(/^>\s?(.*)$/);
-        if (bq) {
+        if (/^>/.test(trimmed)) {
             flushPara(); closeLists();
-            out.push('<blockquote>' + markdownInlineToHtml(bq[1]) + '</blockquote>');
-            hasRenderedBlock = true;
+            const quoted = [];
+            let j = i;
+            while (j < lines.length && /^\s*>/.test(lines[j])) {
+                quoted.push(lines[j].replace(/^\s*>\s?/, ''));
+                j += 1;
+            }
+            out.push('<blockquote>' + markdownToHtml(quoted.join('\n')) + '</blockquote>');
+            i = j - 1;
             continue;
         }
         const alignInlineMatch = trimmed.match(/^\[\s*(left|center|right|justify)\s*\](.*)\[\s*\/\s*\1\s*\]$/i);
@@ -247,7 +247,6 @@ function markdownToHtml(md) {
             flushPara();
             closeLists();
             out.push('<p class="description-para description-para--' + alignInlineMatch[1].toLowerCase() + '">' + markdownInlineToHtml(alignInlineMatch[2].trim()) + '</p>');
-            hasRenderedBlock = true;
             continue;
         }
         const alignOpenMatch = trimmed.match(/^\[\s*(left|center|right|justify)\s*\]$/i);
@@ -265,9 +264,7 @@ function markdownToHtml(md) {
             }
             if (j < lines.length) {
                 const inner = collected.join('\n').trim();
-                const innerHtml = inner ? markdownInlineToHtml(inner).replace(/\n/g, '<br>') : '';
-                out.push('<p class="description-para description-para--' + align + '">' + innerHtml + '</p>');
-                hasRenderedBlock = true;
+                out.push('<div class="description-align description-align--' + align + '">' + markdownToHtml(inner) + '</div>');
                 i = j;
                 continue;
             }
@@ -301,7 +298,6 @@ function markdownToHtml(md) {
             }).join('');
             tableHtml += '</tbody></table></div>';
             out.push(tableHtml);
-            hasRenderedBlock = true;
             i = j - 1;
             continue;
         }
@@ -323,21 +319,18 @@ function markdownToHtml(md) {
             } else {
                 out.push('<li>' + markdownInlineToHtml(itemText) + '</li>');
             }
-            hasRenderedBlock = true;
             continue;
         }
         const ol = trimmed.match(/^((?:\d+|[a-zA-Z]|[ivxlcdmIVXLCDM]+)[.)])\s+(.+)$/);
         if (ol) {
             flushPara();
             if (inUl) { out.push('</ul>'); inUl = false; }
-            if (!inOl) { out.push('<ol class="description-list">'); inOl = true; }
+            if (!inOl) {
+                const start = parseInt(ol[1], 10);
+                out.push('<ol class="description-list"' + (start > 1 ? ' start="' + start + '"' : '') + '>');
+                inOl = true;
+            }
             out.push('<li>' + markdownInlineToHtml(ol[2]) + '</li>');
-            hasRenderedBlock = true;
-            continue;
-        }
-        if (!hasRenderedBlock && para.length === 0 && trimmed.length <= 120) {
-            out.push('<h2 class="description-main-title">' + markdownInlineToHtml(trimmed) + '</h2>');
-            hasRenderedBlock = true;
             continue;
         }
         para.push(trimEnd);
