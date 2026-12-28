@@ -3,14 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Olivier Mwatsimulamo — Portfolio Web3, Cardano, articles et projets">
+    <meta name="description" content="Olivier Mwatsimulamo conçoit des produits Web3 et contribue à l'écosystème Cardano depuis Goma, RD Congo : projets, expériences, articles et contact.">
+    <link rel="canonical" href="https://mwatsimuamo.vercel.app/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Olivier Mwatsimulamo">
+    <meta property="og:title" content="Olivier Mwatsimulamo | UI/UX & Web3, Cardano">
+    <meta property="og:description" content="Olivier Mwatsimulamo conçoit des produits Web3 et contribue à l'écosystème Cardano depuis Goma, RD Congo : projets, expériences, articles et contact.">
+    <meta property="og:url" content="https://mwatsimuamo.vercel.app/">
+    <meta property="og:image" content="https://mwatsimuamo.vercel.app/assets/images/og-cover.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Olivier Mwatsimulamo, UI/UX et Web3, Goma, RD Congo">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:creator" content="@OlivierMWATSIM1">
     <meta name="theme-color" content="#ffffff">
-    <title>mwatsimulamo</title>
+    <title>Olivier Mwatsimulamo | UI/UX & Web3, Cardano</title>
 
-    <!-- Favicon : photo de profil -->
-    <link rel="icon" type="image/png" sizes="32x32" href="assets/images/profile.png">
-    <link rel="icon" type="image/png" sizes="192x192" href="assets/images/profile.png">
-    <link rel="apple-touch-icon" href="assets/images/profile.png">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "name": "Olivier Mwatsimulamo", "url": "https://mwatsimuamo.vercel.app/", "image": "https://mwatsimuamo.vercel.app/assets/images/profile.png", "address": {"@type": "PostalAddress", "addressLocality": "Goma", "addressCountry": "CD"}, "knowsAbout": ["UI/UX", "Web3", "Cardano"], "sameAs": ["https://github.com/mwatsimulamo", "https://x.com/OlivierMWATSIM1", "https://www.linkedin.com/in/olivier-mwatsimulamo-389b51233"]}</script>
+
+    <link rel="icon" type="image/png" sizes="64x64" href="assets/images/favicon-64.png">
+    <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
     
     <!-- Font Awesome pour les icônes -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -24,6 +36,8 @@
     
     <!-- Styles personnalisés -->
     <link rel="stylesheet" href="style.css">
+    <!-- Page publique uniquement (admin.html ne charge pas ce fichier) -->
+    <link rel="stylesheet" href="brand.css">
 </head>
 <body data-page="public" data-theme="light">
     <script>
@@ -73,14 +87,14 @@
             <nav class="navbar navbar--floating" id="navbar">
                 <div class="container navbar-inner">
                     <div class="nav-brand">
-                        <span class="nav-brand-mark" aria-hidden="true">O</span>
+                        <span class="nav-brand-mark" aria-hidden="true">OM</span>
                         <a href="#accueil">Mwatsimulamo</a>
                     </div>
                     <ul class="nav-menu" id="navMenu">
-                        <li><a href="#experiences" class="nav-link" data-i18n="nav.experiences">Expériences</a></li>
-                        <li><a href="#competences" class="nav-link" data-i18n="nav.skills">Compétences</a></li>
-                        <li><a href="#services" class="nav-link" data-i18n="nav.services">Services</a></li>
                         <li><a href="#projets" class="nav-link" data-i18n="nav.projects">Projets</a></li>
+                        <li><a href="#experiences" class="nav-link" data-i18n="nav.experiences">Expériences</a></li>
+                        <li><a href="#services" class="nav-link" data-i18n="nav.services">Services</a></li>
+                        <li><a href="#competences" class="nav-link" data-i18n="nav.skills">Compétences</a></li>
                         <li><a href="#articles" class="nav-link" data-i18n="nav.articles">Articles</a></li>
                         <li><a href="#cv" class="nav-link" data-i18n="nav.cv">CV</a></li>
                         <li><a href="#contact" class="nav-link" data-i18n="nav.contact">Contact</a></li>
@@ -102,11 +116,11 @@
                                 <i class="fas fa-sun" id="themeToggleIcon" aria-hidden="true"></i>
                             </button>
                         </div>
-                        <div class="hamburger" id="hamburger">
+                        <button type="button" class="hamburger" id="hamburger" aria-label="Menu" aria-expanded="false" aria-controls="navMenu">
                             <span></span>
                             <span></span>
                             <span></span>
-                        </div>
+                        </button>
                     </div>
                 </div>
             </nav>
@@ -117,26 +131,28 @@
     <section id="accueil" class="hero">
         <div class="container hero-grid">
             <div class="hero-copy">
-                <p class="hero-hello-wrap">
-                    <span class="hero-hello" data-i18n="hero.hello">Hello</span>
-                </p>
-                <div class="hero-identity">
-                    <h1 class="hero-title">
-                        <span class="hero-title-kicker" data-i18n="hero.titleIntro">Je suis</span>
-                        <span class="hero-title-name">Olivier Mwatsimulamo</span>
-                    </h1>
-                    <p class="hero-role-line">
-                        <span id="heroTypewriter" class="hero-typewriter" aria-label="" aria-live="polite"></span>
-                    </p>
-                </div>
+                <p class="hero-eyebrow" data-i18n="hero.eyebrow">UI/UX & développement Web3 · Goma, RD Congo</p>
+                <h1 class="hero-title"><span class="hero-title-name">Olivier Mwatsimulamo</span></h1>
+                <p class="hero-lead" data-i18n="hero.lead">Je conçois des produits Web3 utiles et j'aide l'écosystème Cardano à grandir, depuis Goma.</p>
                 <div class="hero-actions-row">
-                    <a href="#contact" class="btn hero-btn-primary" data-i18n="hero.ctaPrimary">
-                        <i class="fas fa-paper-plane"></i> Me contacter
-                    </a>
-                    <a href="#projets" class="btn hero-btn-ghost" data-i18n="nav.projects">
-                        <i class="fas fa-arrow-right"></i> Projets
-                    </a>
+                    <a href="#projets" class="btn hero-btn-primary" data-i18n="hero.ctaProjects">Voir mes projets</a>
+                    <a href="#contact" class="btn hero-btn-ghost" data-i18n="hero.ctaPrimary">Me contacter</a>
+                    <a href="#cv" class="hero-cv-link" data-i18n="hero.ctaCv">Mon CV</a>
                 </div>
+                <ul class="hero-proofs">
+                    <li>
+                        <strong data-i18n="hero.proofs.intersect.title">Élu dans 2 comités d'Intersect</strong>
+                        <span data-i18n="hero.proofs.intersect.desc">Open Source, Membership & Community</span>
+                    </li>
+                    <li>
+                        <strong data-i18n="hero.proofs.catalyst.title">Réviseur de jalons</strong>
+                        <span data-i18n="hero.proofs.catalyst.desc">Project Catalyst, Cardano</span>
+                    </li>
+                    <li>
+                        <strong data-i18n="hero.proofs.safrochain.title">Opérateur de validateur</strong>
+                        <span data-i18n="hero.proofs.safrochain.desc">Réseau Safrochain</span>
+                    </li>
+                </ul>
             </div>
             <div class="hero-visual">
                 <div class="hero-visual-deco" aria-hidden="true">
@@ -147,9 +163,6 @@
                     <img src="assets/images/profile.png" alt="Olivier Mwatsimulamo" class="hero-photo" width="520" height="620" loading="eager" fetchpriority="high" decoding="async">
                 </div>
             </div>
-        </div>
-        <div class="scroll-indicator" aria-hidden="true">
-            <i class="fas fa-chevron-down"></i>
         </div>
     </section>
 
@@ -167,6 +180,22 @@
             </header>
             <div class="impact-body">
                 <div class="impact-stage" id="impactMetricsRoot" aria-live="polite"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section Projets -->
+    <section id="projets" class="section">
+        <div class="container">
+            <header class="projects-section-head">
+                <div class="projects-head-text">
+                    <h2 class="section-title projects-section-title" data-i18n="projects.title">Contributions aux projets</h2>
+                    <p class="projects-intro" data-i18n="projects.intro">Trouvez ici les projets récents sur lesquels j'ai contribué : ils combinent à la fois le Web2 et le Web3 et témoignent de mes capacités à livrer des réalisations concrètes. Vos suggestions, conseils ou appréciations pour améliorer ces projets sont les bienvenues.</p>
+                </div>
+            </header>
+            <div class="projects-grid" id="projectsGrid">
+                <!-- Les projets seront chargés dynamiquement depuis projects.json -->
+                <div class="loading" data-i18n="projects.loading">Chargement des projets...</div>
             </div>
         </div>
     </section>
@@ -189,19 +218,6 @@
                 <div class="experiences-list" id="experiencesList" role="list">
                     <div class="loading" data-i18n="experiences.loading">Chargement des expériences...</div>
                 </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Section Compétences -->
-    <section id="competences" class="section section-alt skills-section">
-        <div class="container">
-            <div class="skills-section-head">
-                <h2 class="section-title skills-section-title" data-i18n="skills.title">Compétences</h2>
-            </div>
-
-            <div class="skills-stage" id="skillsStage">
-                <div class="skills-categories-grid" id="skillsCategoriesGrid" role="list" aria-label="Catégories de compétences"></div>
             </div>
         </div>
     </section>
@@ -282,18 +298,15 @@
         </div>
     </section>
 
-    <!-- Section Projets -->
-    <section id="projets" class="section">
+    <!-- Section Compétences -->
+    <section id="competences" class="section section-alt skills-section">
         <div class="container">
-            <header class="projects-section-head">
-                <div class="projects-head-text">
-                    <h2 class="section-title projects-section-title" data-i18n="projects.title">Contributions aux projets</h2>
-                    <p class="projects-intro" data-i18n="projects.intro">Trouvez ici les projets récents sur lesquels j'ai contribué : ils combinent à la fois le Web2 et le Web3 et témoignent de mes capacités à livrer des réalisations concrètes. Vos suggestions, conseils ou appréciations pour améliorer ces projets sont les bienvenues.</p>
-                </div>
-            </header>
-            <div class="projects-grid" id="projectsGrid">
-                <!-- Les projets seront chargés dynamiquement depuis projects.json -->
-                <div class="loading" data-i18n="projects.loading">Chargement des projets...</div>
+            <div class="skills-section-head">
+                <h2 class="section-title skills-section-title" data-i18n="skills.title">Compétences</h2>
+            </div>
+
+            <div class="skills-stage" id="skillsStage">
+                <div class="skills-categories-grid" id="skillsCategoriesGrid" role="list" aria-label="Catégories de compétences"></div>
             </div>
         </div>
     </section>
@@ -344,8 +357,8 @@
             <h2 class="section-title" data-i18n="contact.title">Contactez-moi</h2>
             <div class="contact-content">
                 <div class="contact-info">
-                    <h3 class="contact-info-title" data-i18n="contact.social">Réseaux sociaux</h3>
-                    <p class="contact-info-desc">Retrouvez-moi sur les plateformes ci-dessous.</p>
+                    <h3 class="contact-info-title" data-i18n="contact.social">Contact direct</h3>
+                    <p class="contact-info-desc" data-i18n="contact.socialDesc">Retrouvez-moi sur les plateformes ci-dessous.</p>
                     <div class="social-links">
                         <a href="mailto:mwatsimulamoolivier@gmail.com" class="social-link" target="_blank" rel="noopener" title="Email">
                             <i class="fas fa-envelope"></i>
@@ -405,20 +418,20 @@
                         <div class="contact-form-row">
                             <div class="form-group">
                                 <label for="name" data-i18n="contact.name">Nom</label>
-                                <input type="text" id="name" name="name" required placeholder="Votre nom">
+                                <input type="text" id="name" name="name" required data-i18n-placeholder="contact.phName" placeholder="Votre nom">
                             </div>
                             <div class="form-group">
                                 <label for="email" data-i18n="contact.email">Email</label>
-                                <input type="email" id="email" name="email" required placeholder="votre@email.com">
+                                <input type="email" id="email" name="email" required data-i18n-placeholder="contact.phEmail" placeholder="votre@email.com">
                             </div>
                         </div>
                         <div class="form-group">
                             <label for="subject" data-i18n="contact.subject">Sujet</label>
-                            <input type="text" id="subject" name="subject" required placeholder="Objet du message">
+                            <input type="text" id="subject" name="subject" required data-i18n-placeholder="contact.phSubject" placeholder="Objet du message">
                         </div>
                         <div class="form-group">
                             <label for="message" data-i18n="contact.message">Message</label>
-                            <textarea id="message" name="message" rows="3" required placeholder="Votre message..."></textarea>
+                            <textarea id="message" name="message" rows="3" required data-i18n-placeholder="contact.phMessage" placeholder="Votre message..."></textarea>
                         </div>
                         <button type="submit" class="btn btn-primary btn-contact-submit" data-i18n="contact.send">
                             <i class="fas fa-paper-plane"></i> Envoyer
@@ -518,7 +531,7 @@
     <!-- Footer -->
     <footer class="footer">
         <div class="container">
-            <p>&copy; 2026 mwatsimulamo-Portfolio. <span data-i18n="footer.rights">Tous droits réservés.</span></p>
+            <p>&copy; 2026 Olivier Mwatsimulamo. <span data-i18n="footer.rights">Tous droits réservés.</span></p>
         </div>
     </footer>
 

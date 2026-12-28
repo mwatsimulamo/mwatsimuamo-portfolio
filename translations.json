@@ -11,19 +11,25 @@
       "contact": "Contact"
     },
     "hero": {
-      "hello": "Hello",
-      "titleIntro": "Je suis",
       "ctaPrimary": "Me contacter",
-      "subtitleRotate": [
-        "UI/UX Developer et Junior Web3 Developer",
-        "Licence en Environnement et Développement durable",
-        "Databases Designer & Manager",
-        "Réviseur des projets Web2 & Web3",
-        "Créateur de contenus Web3 & formateur",
-        "Blockchains Ambassador & plaidoyer",
-        "Opérateur & gestionnaire de stakepools (Safrochain)"
-      ],
-      "downloadCv": "Télécharger le CV"
+      "eyebrow": "UI/UX & développement Web3 · Goma, RD Congo",
+      "lead": "Je conçois des produits Web3 utiles et j'aide l'écosystème Cardano à grandir, depuis Goma.",
+      "ctaProjects": "Voir mes projets",
+      "ctaCv": "Mon CV",
+      "proofs": {
+        "intersect": {
+          "title": "Élu dans 2 comités d'Intersect",
+          "desc": "Open Source, Membership & Community"
+        },
+        "catalyst": {
+          "title": "Réviseur de jalons",
+          "desc": "Project Catalyst, Cardano"
+        },
+        "safrochain": {
+          "title": "Opérateur de validateur",
+          "desc": "Réseau Safrochain"
+        }
+      }
     },
     "impact": {
       "title": "Impact en chiffres",
@@ -60,7 +66,7 @@
           "desc": "Création de contenus, vulgarisation et sessions de formation pour faire monter en compétence vos équipes ou votre communauté."
         },
         "ambassador": {
-          "title": "Blockchains Ambassador",
+          "title": "Ambassadeur blockchain",
           "desc": "Plaidoyer et représentation autour de plusieurs blockchains, avec un ancrage fort sur Cardano et l’écosystème ouvert."
         },
         "stakepool": {
@@ -83,7 +89,9 @@
       "emptyCategory": "Aucune compétence dans cette catégorie.",
       "loading": "Chargement des compétences...",
       "modalKicker": "Catégorie",
-      "closeModal": "Fermer"
+      "closeModal": "Fermer",
+      "certOne": "certification",
+      "certMany": "certifications"
     },
     "adminGate": {
       "logoutTitle": "Quitter le mode administration ?",
@@ -93,7 +101,7 @@
     },
     "experiences": {
       "title": "Expériences",
-      "intro": "Parcours professionnel et engagements au sein de l'écosystème Cardano et Web3, chaque rôle raconte une facette de mon expertise.",
+      "intro": "Mes engagements actuels dans l'écosystème Cardano et Web3.",
       "loading": "Chargement des expériences...",
       "noExperiences": "Aucune expérience renseignée pour le moment.",
       "readMore": "En savoir plus",
@@ -103,14 +111,14 @@
       "next": "Suivant"
     },
     "projects": {
-      "title": "Contributions aux projets",
-      "intro": "Trouvez ici les projets récents sur lesquels j'ai contribué : ils combinent à la fois le Web2 et le Web3 et témoignent de mes capacités à livrer des réalisations concrètes. Vos suggestions, conseils ou appréciations pour améliorer ces projets sont les bienvenues.",
+      "title": "Projets",
+      "intro": "Des produits en ligne auxquels j'ai contribué, du design au développement.",
       "loading": "Chargement des projets...",
       "noProjects": "Aucun projet disponible pour le moment.",
       "visit": "Visiter",
       "viewPresentation": "Présentation",
       "githubUnavailable": "Dépôt GitHub non communiqué",
-      "descriptionBtn": "Résumé",
+      "descriptionBtn": "Détails",
       "contributionsTitle": "Mes contributions",
       "descriptionSectionTitle": "Description",
       "closeDescription": "Fermer",
@@ -132,7 +140,8 @@
         "title": "Goma Hub-CATS 2026",
         "contributions": "UI, IX",
         "description": "Vitrine mettant en avant l'organisation et la collaboration des équipes du hackathon CATS 2026, sous l'égide du Goma Hub."
-      }
+      },
+      "roleLabel": "Mon rôle"
     },
     "articles": {
       "title": "Articles & Publications",
@@ -176,15 +185,20 @@
       "download": "Télécharger le CV (PDF)"
     },
     "contact": {
-      "title": "Contactez-moi",
-      "social": "Réseaux sociaux",
+      "title": "Travaillons ensemble",
+      "social": "Contact direct",
       "form": "Formulaire de contact",
       "name": "Nom",
       "email": "Email",
       "subject": "Sujet",
       "message": "Message",
       "send": "Envoyer",
-      "sent": "Message envoyé !"
+      "sent": "Message envoyé !",
+      "socialDesc": "Un projet, une formation ou une collaboration ? Écrivez-moi où vous préférez.",
+      "phName": "Votre nom",
+      "phEmail": "votre@email.com",
+      "phSubject": "Objet du message",
+      "phMessage": "Votre message..."
     },
     "footer": {
       "rights": "Tous droits réservés.",
@@ -205,19 +219,25 @@
       "contact": "Contact"
     },
     "hero": {
-      "hello": "Hello",
-      "titleIntro": "I'm",
       "ctaPrimary": "Contact me",
-      "subtitleRotate": [
-        "UI/UX Developer and Junior Web3 Developer",
-        "Bachelor's in Environmental and Sustainable Development",
-        "Databases Designer & Manager",
-        "Web2 & Web3 Projects Reviewer",
-        "Web3 Contents Creator & Trainer",
-        "Blockchains Ambassador & Advocate",
-        "Stakepool Operator & Manager (Safrochain)"
-      ],
-      "downloadCv": "Download Resume"
+      "eyebrow": "UI/UX & Web3 development · Goma, DR Congo",
+      "lead": "I design and build useful Web3 products and help the Cardano ecosystem grow, from Goma.",
+      "ctaProjects": "See my projects",
+      "ctaCv": "My resume",
+      "proofs": {
+        "intersect": {
+          "title": "Elected to 2 Intersect committees",
+          "desc": "Open Source, Membership & Community"
+        },
+        "catalyst": {
+          "title": "Milestone reviewer",
+          "desc": "Project Catalyst, Cardano"
+        },
+        "safrochain": {
+          "title": "Validator operator",
+          "desc": "Safrochain network"
+        }
+      }
     },
     "impact": {
       "title": "Impact in Numbers",
@@ -254,7 +274,7 @@
           "desc": "Content creation, education and hands-on training to upskill teams and communities."
         },
         "ambassador": {
-          "title": "Blockchains Ambassador",
+          "title": "Blockchain ambassador",
           "desc": "Advocacy and representation across multiple blockchains, with a strong anchor on Cardano and open ecosystems."
         },
         "stakepool": {
@@ -277,7 +297,9 @@
       "emptyCategory": "No skills in this category yet.",
       "loading": "Loading skills...",
       "modalKicker": "Category",
-      "closeModal": "Close"
+      "closeModal": "Close",
+      "certOne": "certification",
+      "certMany": "certifications"
     },
     "adminGate": {
       "logoutTitle": "Leave admin mode?",
@@ -287,7 +309,7 @@
     },
     "experiences": {
       "title": "Experience",
-      "intro": "Professional journey and commitments within the Cardano and Web3 ecosystem, each role reflects a facet of my expertise.",
+      "intro": "My current commitments in the Cardano and Web3 ecosystem.",
       "loading": "Loading experience...",
       "noExperiences": "No experience listed yet.",
       "readMore": "Learn more",
@@ -297,14 +319,14 @@
       "next": "Next"
     },
     "projects": {
-      "title": "Project contributions",
-      "intro": "Here are the recent projects I've contributed to—they combine Web2 and Web3 work and reflect my ability to deliver solid outcomes. Your suggestions, advice, or feedback to improve these projects are very welcome.",
+      "title": "Projects",
+      "intro": "Live products I have contributed to, from design to development.",
       "loading": "Loading projects...",
       "noProjects": "No projects available at the moment.",
       "visit": "Visit",
       "viewPresentation": "Presentation",
       "githubUnavailable": "GitHub repository not shared",
-      "descriptionBtn": "Overview",
+      "descriptionBtn": "Details",
       "contributionsTitle": "My contributions",
       "descriptionSectionTitle": "Description",
       "closeDescription": "Close",
@@ -326,7 +348,8 @@
         "title": "Goma Hub-CATS 2026",
         "contributions": "UI, IX",
         "description": "A showcase highlighting the organization and collaboration of teams participating in the CATS 2026 Hackathon under the guidance of the Goma Hub."
-      }
+      },
+      "roleLabel": "My role"
     },
     "articles": {
       "title": "Articles & Publications",
@@ -370,15 +393,20 @@
       "download": "Download Resume (PDF)"
     },
     "contact": {
-      "title": "Let's get in touch",
-      "social": "Social Networks",
+      "title": "Let's work together",
+      "social": "Reach me directly",
       "form": "Contact Form",
       "name": "Name",
       "email": "Email",
       "subject": "Subject",
       "message": "Message",
       "send": "Send",
-      "sent": "Message sent!"
+      "sent": "Message sent!",
+      "socialDesc": "A project, a training session or a collaboration? Write to me wherever you prefer.",
+      "phName": "Your name",
+      "phEmail": "you@email.com",
+      "phSubject": "What is it about?",
+      "phMessage": "Your message..."
     },
     "footer": {
       "rights": "All rights reserved.",
@@ -388,4 +416,3 @@
     }
   }
 }
-
