@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /admin.html
+Sitemap: https://mwatsimuamo.vercel.app/sitemap.xml

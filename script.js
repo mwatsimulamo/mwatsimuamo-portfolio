@@ -17,7 +17,10 @@
 // VARIABLES GLOBALES
 // ============================================
 let translations = {};
-let currentLang = localStorage.getItem('portfolio-lang') || 'fr';
+let currentLang = localStorage.getItem('portfolio-lang')
+    || (/^fr\b/i.test(navigator.language || 'fr') ? 'fr' : 'en');
+/** Traductions des contenus Supabase : { fr: { texte source: traduction }, en: {…} } */
+let contentTranslations = {};
 /** Machine à écrire sous le nom (hero), chaîne de setTimeout */
 let heroTypewriterTimerId = null;
 /** Pause entre deux phrases (rotation continue sous le nom) */
@@ -33,9 +36,9 @@ const CONTACT_EMAIL = 'mwatsimulamoolivier@gmail.com';
 const FORMSPREE_FORM_ID = 'mjgearjz';
 
 /** Nombre d'articles et d'expériences affichés par page (pagination). */
-const ARTICLES_PER_PAGE = 8;
+const ARTICLES_PER_PAGE = window.matchMedia('(max-width: 768px)').matches ? 4 : 8;
 const MAX_FEATURED_ARTICLES = 5;
-const EXPERIENCES_PER_PAGE = 4;
+const EXPERIENCES_PER_PAGE = 8;
 const ARTICLE_CATEGORIES = [
     'Web3',
     'Cardano Blockchain',
@@ -471,7 +474,10 @@ function initNavigationScrollGuard() {
 function closeMobileNavMenu() {
     const hamburger = document.getElementById('hamburger');
     const navMenu = document.getElementById('navMenu');
-    if (hamburger) hamburger.classList.remove('active');
+    if (hamburger) {
+        hamburger.classList.remove('active');
+        hamburger.setAttribute('aria-expanded', 'false');
+    }
     if (navMenu) navMenu.classList.remove('active');
 }
 
@@ -1112,7 +1118,8 @@ function initNavigation() {
     if (hamburger) {
         hamburger.addEventListener('click', function() {
             hamburger.classList.toggle('active');
-            navMenu.classList.toggle('active');
+            const open = navMenu.classList.toggle('active');
+            hamburger.setAttribute('aria-expanded', open ? 'true' : 'false');
         });
     }
 
@@ -1657,6 +1664,16 @@ function exportProjects() {
             a.click();
             URL.revokeObjectURL(url);
         });
+}
+
+/**
+ * Traduit un contenu saisi dans l'admin s'il a une entrée dans content-translations.json.
+ * La clé est le texte source : si le texte change dans l'admin, c'est le nouveau texte qui s'affiche.
+ */
+function localizeContent(text) {
+    if (!text || isAdminPage()) return text;
+    const pack = contentTranslations[currentLang] || {};
+    return pack[String(text).replace(/\s+/g, ' ').trim()] || text;
 }
 
 /**
@@ -2340,19 +2357,17 @@ function createProjectCard(project, projectIndex) {
     const aboutUrlRaw = hasAbout ? String(project.about).trim() : '';
     const aboutEsc = hasAbout ? escapeAttr(aboutUrlRaw) : '';
     const presentationLabel = escapeHtml(t.viewPresentation || 'Présentation');
-    const githubUnavailableTip = escapeAttr(t.githubUnavailable || 'Dépôt GitHub non communiqué');
 
-    const rawContrib = resolveProjectTextField(project, 'contributions');
+    const rawContrib = localizeContent(resolveProjectTextField(project, 'contributions'));
     const contribBodyHtml = rawContrib ? formatDescriptionAsParagraphs(rawContrib) : '';
-    const rawDesc = resolveProjectTextField(project, 'description');
+    const rawDesc = localizeContent(resolveProjectTextField(project, 'description'));
     const descBodyHtml = rawDesc ? formatDescriptionAsParagraphs(rawDesc) : '';
     const hasOverviewContent = !!(rawContrib || rawDesc);
+    const roleSummary = String(rawContrib || '').replace(/\s*✓\s*/g, ' ').trim();
 
     let githubSlot = '';
     if (hasGh) {
         githubSlot = `<a href="${escapeAttr(project.github)}" target="_blank" rel="noopener noreferrer" class="project-github-mini" aria-label="${escapeAttr(codeText)}"><i class="fab fa-github"></i></a>`;
-    } else if (hasDemo && !hasGh) {
-        githubSlot = `<span class="project-github-mini project-github-mini--disabled" role="img" aria-label="${githubUnavailableTip}" title="${githubUnavailableTip}"><i class="fab fa-github" aria-hidden="true"></i></span>`;
     }
 
     let presentationSlot = '';
@@ -2398,6 +2413,8 @@ function createProjectCard(project, projectIndex) {
         ${imageHTML}
         <div class="project-content">
             <h3 class="project-title">${titleSafe}</h3>
+            ${rawDesc ? `<p class="project-summary">${escapeHtml(rawDesc)}</p>` : ''}
+            ${roleSummary ? `<p class="project-role"><strong>${escapeHtml(t.roleLabel || 'Mon rôle')}</strong> ${escapeHtml(roleSummary)}</p>` : ''}
             ${techRowHTML}
             ${footerHTML}
         </div>
@@ -2411,6 +2428,14 @@ function createProjectCard(project, projectIndex) {
                 <i class="fas fa-trash"></i>
             </button>
         `);
+    }
+
+    // Un logo (image presque carrée) est affiché en entier au lieu d'être rogné.
+    const cardImage = card.querySelector('.project-image');
+    if (cardImage) {
+        cardImage.addEventListener('load', function () {
+            cardImage.classList.toggle('project-image--logo', cardImage.naturalWidth < cardImage.naturalHeight * 1.25);
+        });
     }
 
     const descToggle = card.querySelector('.project-desc-toggle');
@@ -2684,7 +2709,7 @@ function createExperienceItem(exp, expIndex) {
     item.setAttribute('role', 'listitem');
 
     const descId = 'experience-desc-' + expIndex;
-    const descriptionHtml = formatDescriptionAsParagraphs(sanitizeDisplayDashes(exp.description));
+    const descriptionHtml = formatDescriptionAsParagraphs(sanitizeDisplayDashes(localizeContent(exp.description)));
     const hasDescription = Boolean(exp.description && String(exp.description).trim());
     const readMoreText = getTranslationStringByPath('experiences.readMore') || 'En savoir plus';
     const visitText = getTranslationStringByPath('experiences.visitLink') || 'Visiter';
@@ -2692,10 +2717,10 @@ function createExperienceItem(exp, expIndex) {
     const indexLabel = String(expIndex + 1).padStart(2, '0');
 
     const orgHtml = exp.organization
-        ? `<span class="experience-org">${escapeHtml(sanitizeDisplayDashes(exp.organization))}</span>`
+        ? `<span class="experience-org">${escapeHtml(sanitizeDisplayDashes(localizeContent(exp.organization)))}</span>`
         : '';
     const periodHtml = exp.period
-        ? `<p class="experience-period"><i class="fas fa-calendar-alt" aria-hidden="true"></i><span>${escapeHtml(sanitizeDisplayDashes(exp.period))}</span></p>`
+        ? `<p class="experience-period"><i class="fas fa-calendar-alt" aria-hidden="true"></i><span>${escapeHtml(sanitizeDisplayDashes(localizeContent(exp.period)))}</span></p>`
         : '';
     const descHtml = hasDescription
         ? `<div class="experience-desc-wrap" data-collapsed="true">
@@ -2721,7 +2746,7 @@ function createExperienceItem(exp, expIndex) {
         <div class="experience-card-top">
             <div class="experience-card-icon" aria-hidden="true"><i class="${iconClass}"></i></div>
             <div class="experience-card-heading">
-                <h3 class="experience-title">${escapeHtml(sanitizeDisplayDashes(exp.title))}</h3>
+                <h3 class="experience-title">${escapeHtml(sanitizeDisplayDashes(localizeContent(exp.title)))}</h3>
                 ${orgHtml}
             </div>
         </div>
@@ -3368,7 +3393,8 @@ function createArticleItem(article, articleIndex) {
 
     const authorPrefix = currentLang === 'en' ? 'By' : 'Par';
     const metaParts = [];
-    if (article.author) {
+    // Inutile de répéter l'auteur du portfolio sur chaque carte ; un co-auteur reste affiché.
+    if (article.author && (isAdminPage() || normalizeProjectKeyPart(article.author) !== 'olivier mwatsimulamo')) {
         metaParts.push(`<span class="article-card-author">${authorPrefix} ${escapeHtml(article.author)}</span>`);
     }
     if (article.date) {
@@ -3828,10 +3854,10 @@ function getSkillCategoryLabel(labelKey) {
 /**
  * Libellé du nombre de compétences (singulier / pluriel).
  */
-function getSkillCountLabel(count) {
-    const skillsT = translations[currentLang] && translations[currentLang].skills;
-    const one = (skillsT && skillsT.skillOne) ? skillsT.skillOne : 'compétence';
-    const many = (skillsT && skillsT.skillMany) ? skillsT.skillMany : 'compétences';
+function getSkillCountLabel(count, isCertification) {
+    const skillsT = (translations[currentLang] && translations[currentLang].skills) || {};
+    const one = isCertification ? (skillsT.certOne || 'certification') : (skillsT.skillOne || 'compétence');
+    const many = isCertification ? (skillsT.certMany || 'certifications') : (skillsT.skillMany || 'compétences');
     return count + ' ' + (count <= 1 ? one : many);
 }
 
@@ -3848,6 +3874,11 @@ function renderSkillsCategoriesGrid(skillsData) {
         if (!meta) return;
 
         const skills = skillsData[categoryKey] || [];
+        const names = skills.slice().sort(function (a, b) {
+            return (Number(b.level) || 0) - (Number(a.level) || 0);
+        }).map(function (skill) {
+            return '<span class="skill-chip">' + escapeHtml(skill.name) + '</span>';
+        }).join('');
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'skill-category-card' + (meta.cardano ? ' skill-category-card--cardano' : '');
@@ -3858,7 +3889,8 @@ function renderSkillsCategoriesGrid(skillsData) {
         card.innerHTML =
             '<span class="skill-category-card-icon"><i class="' + meta.icon + '" aria-hidden="true"></i></span>' +
             '<span class="skill-category-card-title">' + escapeHtml(getSkillCategoryLabel(meta.labelKey)) + '</span>' +
-            '<span class="skill-category-card-count">' + escapeHtml(getSkillCountLabel(skills.length)) + '</span>' +
+            '<span class="skill-category-card-count">' + escapeHtml(getSkillCountLabel(skills.length, meta.certifications)) + '</span>' +
+            '<span class="skill-category-card-names">' + names + '</span>' +
             '<i class="fas fa-chevron-right skill-category-card-arrow" aria-hidden="true"></i>';
 
         card.addEventListener('click', function () {
@@ -3968,7 +4000,7 @@ function renderSkillsCategoryPanel(categoryKey, skillsData) {
     titleEl.textContent = getSkillCategoryLabel(meta.labelKey);
 
     const skills = (skillsData && skillsData[categoryKey]) ? skillsData[categoryKey] : [];
-    if (countEl) countEl.textContent = getSkillCountLabel(skills.length);
+    if (countEl) countEl.textContent = getSkillCountLabel(skills.length, meta.certifications);
 
     if (!skills.length) {
         const emptyMsg = (translations[currentLang] && translations[currentLang].skills && translations[currentLang].skills.emptyCategory)
@@ -4316,7 +4348,13 @@ async function initTranslations() {
             throw new Error('Impossible de charger les traductions');
         }
         translations = await response.json();
-        
+        try {
+            const contentResponse = await fetch('content-translations.json');
+            if (contentResponse.ok) contentTranslations = await contentResponse.json();
+        } catch (e) {
+            console.warn('content-translations.json non disponible, contenus affichés dans leur langue d\'origine.');
+        }
+
         // Appliquer la langue sauvegardée
         changeLanguage(currentLang);
     } catch (error) {
@@ -4420,9 +4458,6 @@ function changeLanguage(lang) {
     refreshArticlesUiFromCurrentData();
     loadSkills();
     loadImpact();
-    if (typeof renderImpactHeadTenure === 'function' && Array.isArray(currentImpactData)) {
-        renderImpactHeadTenure(getImpactTenureMetric(currentImpactData));
-    }
     syncHeaderStackHeight();
     requestAnimationFrame(function() {
         syncHeroRoleLineToNameWidthSoon();
@@ -5853,100 +5888,25 @@ function getImpactIntroText() {
     return 'Measurable contributions across the Cardano and Web3 ecosystem.';
 }
 
-function getImpactTenureMetric(metrics) {
-    const visible = getPublicImpactMetrics(metrics);
-    return visible.find(function (m) { return m.id === 'impact-years'; }) || null;
-}
-
-function isImpactTenureMetric(metric) {
-    return !!(metric && metric.id === 'impact-years');
-}
-
-function renderImpactHeadTenure(metric) {
-    const el = document.getElementById('impactHeadTenure');
-    if (!el) return;
-    if (!metric) {
-        el.innerHTML = '';
-        el.hidden = true;
-        return;
-    }
-    const t = translations[currentLang] && translations[currentLang].impact;
-    const yearsUnit = (t && t.yearsUnit) ? t.yearsUnit : 'years';
-    const yearsAgo = (t && t.yearsAgo) ? t.yearsAgo : 'ago';
-    el.hidden = false;
-    el.innerHTML =
-        '<span class="impact-head-tenure-value">' + escapeHtml(metric.value) + '</span>' +
-        '<span class="impact-head-tenure-unit">' + escapeHtml(yearsUnit) + '</span>' +
-        '<span class="impact-head-tenure-ago">' + escapeHtml(yearsAgo) + '</span>';
-}
-
 function renderImpactMetrics(metrics) {
     const root = document.getElementById('impactMetricsRoot');
     if (!root) return;
 
-    const yearsMetric = getImpactTenureMetric(metrics);
-    renderImpactHeadTenure(yearsMetric);
+    const visible = getPublicImpactMetrics(metrics);
+    const featured = visible.filter(function (m) { return m.is_featured; });
+    const others = visible.filter(function (m) { return !m.is_featured; });
 
-    const visible = getPublicImpactMetrics(metrics).filter(function (m) {
-        return !isImpactTenureMetric(m);
-    });
-    if (!visible.length) {
-        root.innerHTML = '';
-        return;
+    function listHtml(items, modifier) {
+        if (!items.length) return '';
+        return '<ul class="impact-list impact-list--' + modifier + '">' + items.map(function (m) {
+            return '<li class="impact-item">' +
+                '<span class="impact-item-value">' + escapeHtml(m.value) + '</span>' +
+                '<span class="impact-item-label">' + escapeHtml(localizeContent(m.label)) + '</span>' +
+                '</li>';
+        }).join('') + '</ul>';
     }
 
-    const featuredForStage = visible.filter(function (m) {
-        return m.is_featured;
-    });
-
-    const heroMetric = featuredForStage.length ? featuredForStage[0] : null;
-    const accentMetric = featuredForStage.length >= 3
-        ? featuredForStage[2]
-        : (featuredForStage.length >= 2 ? featuredForStage[1] : null);
-    const gridMetrics = visible.filter(function (m) {
-        return m !== heroMetric && m !== accentMetric;
-    });
-
-    function gridCardHtml(m, secondaryClass) {
-        const extra = secondaryClass ? (' ' + secondaryClass) : '';
-        return (
-            '<article class="impact-grid-card' + extra + '" role="listitem">' +
-            '<p class="impact-grid-value">' + escapeHtml(m.value) + '</p>' +
-            '<p class="impact-grid-label">' + escapeHtml(m.label) + '</p>' +
-            '</article>'
-        );
-    }
-
-    let html = '<div class="impact-stage-inner">';
-
-    html += '<div class="impact-hero-col">';
-    if (heroMetric) {
-        html += (
-            '<article class="impact-hero-card" role="listitem">' +
-            '<p class="impact-hero-value">' + escapeHtml(heroMetric.value) + '</p>' +
-            '<p class="impact-hero-label">' + escapeHtml(heroMetric.label) + '</p>' +
-            '</article>'
-        );
-    }
-    if (accentMetric) {
-        html += (
-            '<article class="impact-accent-card" role="listitem">' +
-            '<p class="impact-accent-value">' + escapeHtml(accentMetric.value) + '</p>' +
-            '<p class="impact-accent-label">' + escapeHtml(accentMetric.label) + '</p>' +
-            '</article>'
-        );
-    }
-    html += '</div>';
-
-    if (gridMetrics.length) {
-        html += '<div class="impact-grid" role="list">' + gridMetrics.map(function (m) {
-            return gridCardHtml(m, m.is_featured ? '' : 'impact-grid-card--secondary');
-        }).join('') + '</div>';
-    }
-
-    html += '</div>';
-
-    root.innerHTML = html;
+    root.innerHTML = listHtml(featured, 'main') + listHtml(others, 'more');
 }
 
 async function loadImpact() {
