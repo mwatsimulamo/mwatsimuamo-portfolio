@@ -199,7 +199,7 @@ body[data-page="admin"] .admin-panel--page .admin-content { width: auto; max-wid
 .admin-page-content { overflow: visible; } /* sinon rien ne reste collé en haut au défilement */
 .is-writing .admin-article-preview { display: none; }
 .is-writing :is(.editor-title, .editor-lead) label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.is-writing .form-group.editor-title #articleTitle, .is-writing .form-group.editor-lead textarea { width: 100%; max-width: 42rem; display: block; margin: 0 auto; padding: 0; border: 0; border-radius: 0; background: none; field-sizing: content; }
+.is-writing .form-group.editor-title #articleTitle, .is-writing .form-group.editor-lead textarea { width: 100%; max-width: 52rem; display: block; margin: 0 auto; padding: 0; border: 0; border-radius: 0; background: none; field-sizing: content; }
 .is-writing .form-group.editor-title #articleTitle { min-height: 0; resize: none; overflow: hidden; font-size: clamp(1.6rem, 4vw, 2.5rem); font-weight: 800; font-stretch: 90%; line-height: 1.15; }
 .is-writing .form-group.editor-lead textarea { min-height: 0; font-size: 1.2rem; color: var(--ink-soft); resize: none; }
 .is-writing .editor-lead { margin-top: -.75rem; }
@@ -214,7 +214,7 @@ body[data-page="admin"] .admin-panel--page .admin-content { width: auto; max-wid
 .editor-context, .editor-models { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .5rem; }
 .editor-context { margin-top: .3rem; padding: .4rem .6rem; border-radius: 10px; background: var(--tint); }
 .editor-context span, .editor-models span { margin-right: .35rem; font-weight: 700; }
-.editor-models { max-width: 42rem; margin: 1.25rem auto 0; }
+.editor-models { max-width: 52rem; margin: 1.25rem auto 0; }
 .editor-context button, .editor-models button, .editor-foot button { min-height: 2.5rem; padding: 0 .8rem; border: 0; border-radius: 6px; background: var(--card); color: var(--ink); font-weight: 600; font-size: .95rem; cursor: pointer; }
 .editor-models button { background: var(--tint); color: var(--accent); }
 .editor-context button:hover, .editor-models button:hover, .editor-foot button:hover, .editor-context button[aria-pressed=true] { background: var(--sun); color: #15181c; }
@@ -253,14 +253,11 @@ body[data-page="admin"] .admin-panel--page .admin-content { width: auto; max-wid
 .article-preview > header button:last-child { margin-left: auto; }
 .article-preview > header button:is(:hover, [aria-pressed=true]) { background: var(--sun); color: #15181c; }
 #previewPage { flex: 1; width: 100%; margin: 0 auto; padding: clamp(1.25rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem); overflow-y: auto; }
-#previewPage .prose { background: none; }
-#previewPage .article-toc { top: 0; }
+#previewPage .prose { margin: 0 auto; background: none; }
 #previewPage[data-width=phone] { width: 24rem; max-width: 100%; padding: 1.25rem 1.1rem; }
-#previewPage[data-width=phone] .article-cols { display: block; }
 #previewPage[data-width=phone] .article-head h1 { font-size: 2.1rem; }
-#previewPage[data-width=phone] .prose { font-size: 1.125rem; }
+#previewPage[data-width=phone] .prose { font-size: 1.0625rem; line-height: 1.65; }
 #previewPage[data-width=phone] .prose :is(.fig--left, .fig--right) { float: none; width: auto; margin: 2em 0; }
-#previewPage[data-width=phone] .article-toc { position: static; margin-bottom: 2rem; }
 .admin-writing .admin-dashboard { display: block; }
 .admin-writing :is(.admin-page-sidebar, .admin-topbar, .admin-aside, .admin-header--edit) { display: none !important; }
 .admin-writing [data-view=edit] .admin-body { display: block; padding-top: 1rem; }

@@ -1991,28 +1991,39 @@ async function sendArticleEngagement(slug, action, params, localUpdater) {
     return true;
 }
 
+/** Date d'un commentaire dans la langue du site ; les anciennes dates en texte restent telles quelles. */
+function formatCommentDate(value) {
+    const raw = String(value || '');
+    if (!/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw;
+    const date = new Date(raw);
+    return isNaN(date) ? raw : date.toLocaleDateString(currentLang === 'en' ? 'en-US' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
 function renderArticleComments(comments) {
     const listEl = document.getElementById('articleCommentsList');
     if (!listEl) return;
     const arr = Array.isArray(comments) ? comments : [];
+    const countEl = document.getElementById('articleCommentsCount');
+    if (countEl) countEl.textContent = arr.length ? String(arr.length) : '';
     if (!arr.length) {
-        listEl.innerHTML = '<p class="description-para">Aucun commentaire pour le moment.</p>';
+        const t = (translations[currentLang] && translations[currentLang].articles) || {};
+        listEl.innerHTML = `<p class="article-comments-empty">${escapeHtml(t.noComments || 'Aucun commentaire pour le moment.')}</p>`;
         return;
     }
     const canModerate = isAdminUnlocked();
     listEl.innerHTML = arr.map(function (c, idx) {
         const cid = c && c.id ? String(c.id) : `legacy-${idx}`;
+        const name = c.name || 'Lecteur';
         const deleteBtn = canModerate
-            ? `<button type="button" class="article-comment-delete" data-comment-id="${escapeAttr(cid)}" title="Supprimer ce commentaire"><i class="fas fa-trash"></i></button>`
+            ? `<button type="button" class="article-comment-delete" data-comment-id="${escapeAttr(cid)}" title="Supprimer ce commentaire" aria-label="Supprimer ce commentaire"><i class="fas fa-trash" aria-hidden="true"></i></button>`
             : '';
         return `
             <div class="article-comment-item">
-                <div class="article-comment-head">
-                    <strong>${escapeHtml(c.name || 'Lecteur')}</strong>
-                    <span>${escapeHtml(c.date || '')}</span>
-                    ${deleteBtn}
+                <span class="article-comment-initial" aria-hidden="true">${escapeHtml(Array.from(name.trim())[0] || 'L')}</span>
+                <div>
+                    <p class="article-comment-head"><strong>${escapeHtml(name)}</strong> <span>${escapeHtml(formatCommentDate(c.created_at || c.date))}</span>${deleteBtn}</p>
+                    <p class="article-comment-text">${escapeHtml(c.text || '')}</p>
                 </div>
-                <div>${escapeHtml(c.text || '')}</div>
             </div>
         `;
     }).join('');
@@ -2022,12 +2033,13 @@ async function renderReaderEngagement(slug) {
     const likeCountEl = document.getElementById('articleLikeCount');
     const reactionsWrap = document.getElementById('articleReactions');
     const data = await fetchArticleEngagement(slug);
-    if (likeCountEl) likeCountEl.textContent = String(data.likes || 0);
+    if (likeCountEl) likeCountEl.textContent = data.likes ? String(data.likes) : '';
     if (reactionsWrap) {
         reactionsWrap.querySelectorAll('.reaction-btn[data-emoji]').forEach(function (btn) {
             const emoji = btn.getAttribute('data-emoji');
             const count = data.reactions && data.reactions[emoji] ? data.reactions[emoji] : 0;
-            btn.setAttribute('title', count > 0 ? `${emoji} ${count}` : emoji);
+            const countEl = btn.querySelector('b');
+            if (countEl) countEl.textContent = count > 0 ? String(count) : '';
         });
     }
     renderArticleComments(data.comments || []);
@@ -2171,6 +2183,7 @@ function openArticleReaderModal(article, pushHistory) {
         siteTitle = document.title;
     }
     window.renderArticlePage(view, article);
+    window.renderArticleShare(document.getElementById('articleShare'), article);
     window.renderReadNext(document.getElementById('articleNext'), article);
     document.title = (article.title || '') + ' | Olivier Mwatsimulamo';
     currentReaderArticleSlug = getArticleCanonicalSlug(article);

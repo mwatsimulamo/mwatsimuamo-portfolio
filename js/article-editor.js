@@ -96,6 +96,14 @@
         renderHTML: function (p) { return ['div', { class: 'cta' }, ['a', { href: p.node.attrs.href }, p.node.attrs.label]]; }
     });
 
+    // StarterKit ne lit que ## et plus : « # » donne aussi un titre de partie
+    var Signs = K.Extension.create({
+        name: 'signs',
+        addInputRules: function () {
+            return [K.textblockTypeInputRule({ find: /^#\s$/, type: this.editor.schema.nodes.heading, getAttributes: { level: 2 } })];
+        }
+    });
+
     var Lead = K.Extension.create({
         name: 'lead',
         addGlobalAttributes: function () {
@@ -327,7 +335,7 @@
     // ============================================
 
     function looksLikeMarkdown(text) {
-        return /^#{1,4}\s\S|^\s*[-*]\s\S|^\d+\.\s\S|^>\s|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https?:|^```/m.test(text);
+        return /^\[(justify|center|left|right)\]|^#{1,4}\s\S|^\s*[-*]\s\S|^\d+\.\s\S|^>\s|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https?:|^```/m.test(text);
     }
 
     function cleanPasted(html) {
@@ -374,7 +382,10 @@
         left: Object.assign(align('left'), { label: 'Aligner à gauche' }),
         center: Object.assign(align('center'), { label: 'Centrer' }),
         right: Object.assign(align('right'), { label: 'Aligner à droite' }),
-        justify: Object.assign(align('justify'), { label: 'Justifier' }),
+        justify: Object.assign(align('justify'), { label: 'Justifier', on: function () {
+            // Sans réglage, un paragraphe est justifié
+            return editor.isActive({ textAlign: 'justify' }) || (editor.isActive('paragraph') && !editor.getAttributes('paragraph').textAlign);
+        } }),
         h2: { icon: 'fa-heading', label: 'Titre de partie', run: style(2), on: is('heading', { level: 2 }), slash: 'titre partie h2' },
         h3: { icon: 'fa-heading', label: 'Sous-titre', run: style(3), on: is('heading', { level: 3 }), slash: 'sous-titre h3' },
         lead: { icon: 'fa-paragraph', label: 'Introduction', run: style('lead'), slash: 'introduction accroche chapeau' },
@@ -564,7 +575,7 @@
 
     function openPreview() {
         var draft = getAdminArticleDraft();
-        window.renderArticlePage($('previewPage'), draft, { preview: true });
+        window.renderArticlePage($('previewPage'), draft);
         $('articlePreview').showModal();
         $('previewPage').scrollTop = 0;
     }
@@ -584,7 +595,7 @@
                 K.StarterKit.configure({ heading: { levels: [2, 3, 4] }, link: { openOnClick: false, defaultProtocol: 'https', HTMLAttributes: { target: null, rel: null } } }),
                 K.TextAlign.configure({ types: ['heading', 'paragraph'], alignments: ['left', 'center', 'right', 'justify'] }),
                 K.TableKit.configure({ table: { resizable: false } }),
-                K.Highlight, Figure, Callout, Video, Cta, Lead,
+                K.Highlight, Figure, Callout, Video, Cta, Signs, Lead,
                 K.Placeholder.configure({ placeholder: function (p) { return p.node.type.name === 'heading' ? 'Titre' : 'Écris ici, ou tape / pour ajouter une image, une citation, un tableau…'; } })
             ],
             editorProps: {
@@ -597,7 +608,8 @@
                     var html = data.getData('text/html');
                     if (files.length && !/<(p|h\d|li|table)/i.test(html)) { addImages(files); return true; }
                     var text = data.getData('text/plain');
-                    if (!html && !editor.isActive('codeBlock') && looksLikeMarkdown(text)) {
+                    // Texte à signes copié d'une page ou d'un chat : ses # et > comptent plus que son habillage
+                    if (!/<(h[1-6]|ul|ol|blockquote|table)[\s>]/i.test(html) && !editor.isActive('codeBlock') && looksLikeMarkdown(text)) {
                         editor.commands.insertContent(window.articleToEditorHtml(text));
                         return true;
                     }
