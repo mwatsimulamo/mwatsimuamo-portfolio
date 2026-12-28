@@ -218,9 +218,9 @@
     "field": {
       "title": "Sur le terrain, à Goma",
       "intro": "Ateliers et sessions Cardano avec les étudiants et les équipes de la ville.",
-      "atelier": "Atelier pratique",
-      "session": "Ouverture du programme",
-      "gouvernance": "Session sur la gouvernance Cardano",
+      "ecosysteme": "L'écosystème Cardano",
+      "accompagnement": "Accompagnement pratique",
+      "cas-usage": "Cas d'utilisation de la blockchain",
       "groupe": "Cardano Learning & Research, 2026"
     }
   },
@@ -443,9 +443,9 @@
     "field": {
       "title": "In the field, in Goma",
       "intro": "Cardano workshops and sessions with the city's students and teams.",
-      "atelier": "Hands-on workshop",
-      "session": "Programme opening",
-      "gouvernance": "Session on Cardano governance",
+      "ecosysteme": "The Cardano ecosystem",
+      "accompagnement": "Hands-on support",
+      "cas-usage": "Blockchain use cases",
       "groupe": "Cardano Learning & Research, 2026"
     }
   }
