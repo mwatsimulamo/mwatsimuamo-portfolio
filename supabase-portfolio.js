@@ -7,6 +7,8 @@
     var INLINE_IMAGE_BUCKET = 'portfolio-inline-images';
     var bodyCache = new Map();
     var bodyInflight = new Map();
+    // Lectures en échec, à distinguer d'une section encore vide dans la base
+    window.__portfolioReadErrors = {};
 
     window.invalidatePortfolioBodyCache = function (contentKey) {
         if (contentKey) {
@@ -51,6 +53,7 @@
 
         if (bodyInflight.has(key)) return bodyInflight.get(key);
 
+        delete window.__portfolioReadErrors[key];
         var fetchPromise = client.from('portfolio_content')
             .select('body')
             .eq('content_key', key)
@@ -58,6 +61,7 @@
             .then(function (res) {
                 if (res.error) {
                     console.warn('[Supabase]', res.error.message);
+                    window.__portfolioReadErrors[key] = true;
                     return null;
                 }
                 if (!res.data || res.data.body === undefined || res.data.body === null) return null;
@@ -65,6 +69,7 @@
             })
             .catch(function (err) {
                 console.warn('[Supabase]', err && err.message ? err.message : err);
+                window.__portfolioReadErrors[key] = true;
                 return null;
             });
 

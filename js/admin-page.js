@@ -5,6 +5,7 @@
     'use strict';
 
     var TAB_PANEL_MAP = {
+        home: 'adminHomePanel',
         articles: 'adminPanel',
         projects: 'adminProjectPanel',
         experiences: 'adminExperiencePanel',
@@ -13,6 +14,7 @@
     };
 
     var authResolved = false;
+    var dashboardShown = false;
 
     function getAuthScreen() {
         return document.getElementById('adminAuthScreen');
@@ -49,6 +51,8 @@
             btn.classList.toggle('admin-page-tab--active', active);
             btn.setAttribute('aria-current', active ? 'page' : 'false');
         });
+        history.replaceState(null, '', '#' + tabKey);
+        window.dispatchEvent(new CustomEvent('admin-tab', { detail: { tab: tabKey } }));
     }
 
     function refreshActiveTabLists() {
@@ -64,6 +68,7 @@
         var dashboard = getDashboard();
         document.body.classList.remove('admin-dashboard--ready');
         if (dashboard) dashboard.hidden = true;
+        dashboardShown = false;
         if (authScreen) authScreen.hidden = false;
     }
 
@@ -74,7 +79,12 @@
         if (authScreen) authScreen.hidden = true;
         if (dashboard) dashboard.hidden = false;
         document.body.classList.add('admin-dashboard--ready');
-        activatePanelForTab('articles');
+        // Supabase renvoie la session à chaque retour sur l'onglet : ne pas quitter la section en cours.
+        if (!dashboardShown) {
+            dashboardShown = true;
+            var wanted = location.hash.slice(1);
+            activatePanelForTab(TAB_PANEL_MAP[wanted] ? wanted : 'home');
+        }
         refreshActiveTabLists();
         if (typeof refreshArticleEditorPreview === 'function') refreshArticleEditorPreview();
     }
@@ -148,7 +158,7 @@
             } finally {
                 if (submitBtn) {
                     submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<i class="fas fa-sign-in-alt" aria-hidden="true"></i> Se connecter';
+                    submitBtn.innerHTML = 'Se connecter';
                 }
             }
         });
@@ -169,7 +179,10 @@
             btn.addEventListener('click', function () {
                 var tab = btn.getAttribute('data-admin-tab');
                 if (!tab) return;
+                // Un clic dans le menu ramène toujours à la liste
+                if (typeof window.leaveAdminEditor === 'function' && !window.leaveAdminEditor()) return;
                 activatePanelForTab(tab);
+                window.scrollTo(0, 0);
                 if (tab === 'articles' && typeof ensureArticlesEditableSnapshot === 'function') {
                     ensureArticlesEditableSnapshot();
                     if (typeof setupArticleCategorySelect === 'function') {
@@ -197,6 +210,8 @@
     function bindHeaderActions() {
         var logoutBtn = document.getElementById('adminPageLogoutBtn');
         if (logoutBtn) logoutBtn.addEventListener('click', promptLogout);
+        var topbarLogout = document.getElementById('adminTopbarLogout');
+        if (topbarLogout) topbarLogout.addEventListener('click', promptLogout);
     }
 
     window.initAdminPage = function () {
