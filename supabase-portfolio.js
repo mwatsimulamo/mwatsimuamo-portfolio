@@ -149,21 +149,20 @@
         return { ok: true, data: res.data };
     };
 
-    window.persistArticleEngagementToSupabase = async function (articleSlug, payload) {
+    // Les écritures passent par des fonctions SQL : le navigateur ne peut pas réécrire la ligne.
+    var ENGAGEMENT_RPC = {
+        like: 'add_article_like',
+        reaction: 'add_article_reaction',
+        comment: 'add_article_comment',
+        deleteComment: 'delete_article_comment'
+    };
+
+    window.sendArticleEngagementToSupabase = async function (action, params) {
         var client = getClient();
         if (!client) return { ok: false, reason: 'no_client' };
-        var slug = String(articleSlug || '').trim();
-        if (!slug) return { ok: false, reason: 'no_slug' };
-        var row = {
-            article_slug: slug,
-            likes: Number(payload && payload.likes) || 0,
-            reactions: (payload && payload.reactions && typeof payload.reactions === 'object') ? payload.reactions : {},
-            comments: Array.isArray(payload && payload.comments) ? payload.comments : [],
-            updated_at: new Date().toISOString()
-        };
-        var up = await client.from('article_engagement').upsert(row, { onConflict: 'article_slug' });
-        if (up.error) return { ok: false, reason: up.error.message };
-        return { ok: true };
+        var res = await client.rpc(ENGAGEMENT_RPC[action], params);
+        if (res.error) return { ok: false, reason: res.error.message };
+        return { ok: true, data: res.data };
     };
 
     window.portfolioSbSignOutAll = async function () {

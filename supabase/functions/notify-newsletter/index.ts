@@ -434,6 +434,11 @@ Deno.serve(async (req) => {
 
   }
 
+  const { data: isAdmin, error: adminError } = await userClient.rpc('is_portfolio_admin');
+  if (adminError || isAdmin !== true) {
+    return jsonResponse({ ok: false, reason: 'admin_only' }, 403);
+  }
+
 
 
   let payload: ArticlePayload = {};
