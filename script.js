@@ -920,7 +920,7 @@ function applyTheme(theme) {
 
     const themeColorMeta = document.querySelector('meta[name="theme-color"]');
     if (themeColorMeta) {
-        themeColorMeta.setAttribute('content', safeTheme === 'dark' ? '#030f2e' : '#ffffff');
+        themeColorMeta.setAttribute('content', safeTheme === 'dark' ? '#121416' : '#ffffff');
     }
 
     const icon = document.getElementById('themeToggleIcon');
@@ -1530,6 +1530,86 @@ async function notifySupabasePortfolioPersist(contentKey) {
 /**
  * Charge les projets depuis projects.json et localStorage, puis les affiche
  */
+/** Projets et liens qui complètent la base, sans jamais remplacer ce qui est saisi dans l'admin. */
+async function addCuratedProjects(projects) {
+    if (isAdminPage()) return projects;
+    let extra;
+    try {
+        const response = await fetch('projects-more.json');
+        if (!response.ok) return projects;
+        extra = await response.json();
+    } catch (e) {
+        return projects;
+    }
+    const cleanUrl = function (url) { return String(url || '').trim().toLowerCase().replace(/\/+$/, ''); };
+    const dead = (extra.deadLinks || []).map(cleanUrl);
+    const repositories = extra.repositories || {};
+    const list = projects.map(function (p) {
+        const copy = Object.assign({}, p);
+        if (dead.includes(cleanUrl(copy.demo))) copy.demo = '';
+        if (!copy.github && repositories[copy.title]) copy.github = repositories[copy.title];
+        return copy;
+    });
+    (extra.projects || []).forEach(function (p) {
+        const known = projects.some(function (q) {
+            return normalizeProjectKeyPart(q.title) === normalizeProjectKeyPart(p.title) || cleanUrl(q.github) === cleanUrl(p.github);
+        });
+        if (!known) list.splice(Math.min(p.position, list.length), 0, p);
+    });
+    return list;
+}
+
+const GITHUB_LOGIN = 'mwatsimulamo';
+let githubActivityPromise = null;
+
+/** Contributions fusionnées par dépôt, lues sur l'API publique de GitHub (gardées 1 h dans l'onglet). */
+function fetchGithubActivity() {
+    if (githubActivityPromise) return githubActivityPromise;
+    githubActivityPromise = (async function () {
+        const cacheKey = 'github-activity';
+        try {
+            const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
+            if (cached && Date.now() - cached.at < 3600000) return cached.repos;
+        } catch (e) { /* cache illisible */ }
+        const response = await fetch('https://api.github.com/search/issues?per_page=100&q=' + encodeURIComponent('author:' + GITHUB_LOGIN + ' is:pr is:merged'));
+        if (!response.ok) throw new Error('GitHub ' + response.status);
+        const data = await response.json();
+        // Au-delà de 100 résultats le compte serait faux : mieux vaut ne rien afficher.
+        if (data.total_count > data.items.length) return {};
+        const repos = {};
+        data.items.forEach(function (pr) {
+            const name = pr.repository_url.split('/repos/')[1].toLowerCase();
+            const mergedAt = pr.pull_request.merged_at;
+            const repo = repos[name] || (repos[name] = { count: 0, last: '' });
+            repo.count += 1;
+            if (mergedAt > repo.last) repo.last = mergedAt;
+        });
+        try { sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), repos: repos })); } catch (e) { /* stockage refusé */ }
+        return repos;
+    })();
+    return githubActivityPromise;
+}
+
+async function showGithubActivity(grid) {
+    let repos;
+    try {
+        repos = await fetchGithubActivity();
+    } catch (e) {
+        return; // Sans réponse de GitHub, les cartes restent complètes sans cette ligne.
+    }
+    grid.querySelectorAll('[data-repo]').forEach(function (slot) {
+        const repo = repos[slot.dataset.repo.toLowerCase()];
+        if (!repo) return;
+        const days = Math.round((new Date(repo.last) - Date.now()) / 86400000);
+        const rtf = new Intl.RelativeTimeFormat(currentLang, { numeric: 'auto' });
+        const when = days > -45 ? rtf.format(days, 'day') : rtf.format(Math.round(days / 30.4), 'month');
+        const template = getTranslationStringByPath(repo.count === 1 ? 'projects.mergedOne' : 'projects.merged') || '';
+        slot.textContent = template.replace('{n}', repo.count).replace('{when}', when);
+        slot.href = 'https://github.com/' + slot.dataset.repo + '/pulls?q=' + encodeURIComponent('is:pr is:merged author:' + GITHUB_LOGIN);
+        slot.hidden = false;
+    });
+}
+
 async function loadProjects() {
     const projectsGrid = document.getElementById('projectsGrid');
     const loadGen = ++contentLoadGeneration.projects;
@@ -1577,9 +1657,9 @@ async function loadProjects() {
             return;
         }
 
+        const deduped = await addCuratedProjects(mergeProjectsListsPreferLocal([], allProjects));
         if (loadGen !== contentLoadGeneration.projects) return;
 
-        const deduped = mergeProjectsListsPreferLocal([], allProjects);
         currentProjectsData = deduped.map(function (p) { return { ...p }; });
         if (projectsGrid) {
             projectsGrid.innerHTML = '';
@@ -1587,6 +1667,7 @@ async function loadProjects() {
                 const projectCard = createProjectCard(project, index);
                 projectsGrid.appendChild(projectCard);
             });
+            showGithubActivity(projectsGrid);
             refreshAdminOnlyVisibility();
         }
         if (isAdminPage() && typeof updateLocalProjectsList === 'function') {
@@ -1725,7 +1806,8 @@ function resolveProjectTextField(project, fieldName) {
         const fromPack = getTranslationStringByPath(keyPath.trim());
         if (fromPack) return fromPack.trim();
     }
-    const raw = project[fieldName];
+    const value = project[fieldName];
+    const raw = value && typeof value === 'object' ? (value[currentLang] || value.fr) : value;
     if (raw != null && String(raw).trim()) return String(raw).trim();
     return '';
 }
@@ -2323,26 +2405,12 @@ function createProjectCard(project, projectIndex) {
         <div class="project-image-placeholder" style="display: ${project.image ? 'none' : 'flex'};">
             <i class="fas fa-layer-group" aria-hidden="true"></i>
         </div>
-        <div class="project-image-shade" aria-hidden="true"></div>
     `;
-    if (project.cardano) {
-        imageHTML += '<span class="project-card-badge">Cardano</span>';
-    }
     imageHTML += '</div>';
 
-    const technologies = Array.isArray(project.technologies) ? project.technologies : [];
-    const techItems = technologies
-        .map(function (tech) {
-            const techSafe = escapeHtml(sanitizeTechLabel(tech));
-            if (!techSafe) return '';
-            return `<span class="project-tech-pill">${techSafe}</span>`;
-        })
-        .filter(Boolean)
-        .join('');
-
-    const techRowHTML = techItems
-        ? `<div class="project-tech-list" role="list">${techItems}</div>`
-        : '';
+    const techText = (Array.isArray(project.technologies) ? project.technologies : [])
+        .map(sanitizeTechLabel).filter(Boolean).join(', ');
+    const techRowHTML = techText ? `<p class="project-tech">${escapeHtml(techText)}</p>` : '';
 
     const t = translations[currentLang] && translations[currentLang].projects ? translations[currentLang].projects : {};
     const codeText = t.viewCode || 'Code';
@@ -2351,12 +2419,7 @@ function createProjectCard(project, projectIndex) {
 
     const hasDemo = !!(project.demo && String(project.demo).trim());
     const hasGh = !!(project.github && String(project.github).trim());
-    const primaryUrl = hasDemo ? project.demo : (hasGh ? project.github : '');
-    const primaryLabel = hasDemo ? visitText : (hasGh ? codeText : '');
     const hasAbout = !!(project.about && String(project.about).trim());
-    const aboutUrlRaw = hasAbout ? String(project.about).trim() : '';
-    const aboutEsc = hasAbout ? escapeAttr(aboutUrlRaw) : '';
-    const presentationLabel = escapeHtml(t.viewPresentation || 'Présentation');
 
     const rawContrib = localizeContent(resolveProjectTextField(project, 'contributions'));
     const contribBodyHtml = rawContrib ? formatDescriptionAsParagraphs(rawContrib) : '';
@@ -2365,49 +2428,20 @@ function createProjectCard(project, projectIndex) {
     const hasOverviewContent = !!(rawContrib || rawDesc);
     const roleSummary = String(rawContrib || '').replace(/\s*✓\s*/g, ' ').trim();
 
-    let githubSlot = '';
-    if (hasGh) {
-        githubSlot = `<a href="${escapeAttr(project.github)}" target="_blank" rel="noopener noreferrer" class="project-github-mini" aria-label="${escapeAttr(codeText)}"><i class="fab fa-github"></i></a>`;
-    }
-
-    let presentationSlot = '';
-    if (hasAbout) {
-        presentationSlot = `<a href="${aboutEsc}" target="_blank" rel="noopener noreferrer" class="project-presentation-btn">
-                    <span>${presentationLabel}</span>
-                    <i class="fas fa-external-link-alt" aria-hidden="true"></i>
-                </a>`;
-    }
-
-    let visitSlot = '';
-    if (primaryUrl) {
-        const hrefEsc = escapeAttr(primaryUrl);
-        visitSlot = `<a href="${hrefEsc}" target="_blank" rel="noopener noreferrer" class="project-visit-btn">
-                    <span>${escapeHtml(primaryLabel)}</span>
-                    <i class="fas fa-external-link-alt" aria-hidden="true"></i>
-                </a>`;
-    }
-
-    let actionsHTML = '';
-    if (githubSlot || presentationSlot || visitSlot) {
-        actionsHTML = `${githubSlot}${presentationSlot}${visitSlot}`;
-    }
-
-    let footerHTML = '';
-    if (hasOverviewContent || actionsHTML) {
-        const descBtn = hasOverviewContent
-            ? `<button type="button" class="project-desc-toggle" aria-haspopup="dialog">
-                    <i class="fas fa-align-left" aria-hidden="true"></i>
-                    <span>${escapeHtml(descriptionBtnText)}</span>
-                </button>`
-            : '';
-
-        const innerFooter = `${descBtn}${descBtn && actionsHTML ? '<span class="project-card-footer-grow" aria-hidden="true"></span>' : ''}${!descBtn && actionsHTML ? '<span class="project-card-footer-grow" aria-hidden="true"></span>' : ''}${actionsHTML ? `<div class="project-card-footer-actions">${actionsHTML}</div>` : ''}`;
-
-        footerHTML = `
-            <div class="project-card-footer-wrap">
-                <div class="project-card-footer">${innerFooter}</div>
-            </div>`;
-    }
+    const repoMatch = hasGh && String(project.github).match(/github\.com\/([^/]+\/[^/?#]+)/i);
+    const activityHTML = repoMatch
+        ? `<a class="project-activity" data-repo="${escapeAttr(repoMatch[1])}" target="_blank" rel="noopener noreferrer" hidden></a>`
+        : '';
+    const externalLink = function (url, label) {
+        return `<a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
+    };
+    const linksHTML = [
+        hasDemo ? externalLink(project.demo, visitText) : '',
+        hasGh ? externalLink(project.github, codeText) : '',
+        hasAbout ? externalLink(String(project.about).trim(), t.viewPresentation || 'Présentation') : '',
+        hasOverviewContent ? `<button type="button" class="project-desc-toggle" aria-haspopup="dialog">${escapeHtml(descriptionBtnText)}</button>` : ''
+    ].join('');
+    const footerHTML = linksHTML ? `<div class="project-links">${linksHTML}</div>` : '';
 
     card.innerHTML = `
         ${imageHTML}
@@ -2416,6 +2450,7 @@ function createProjectCard(project, projectIndex) {
             ${rawDesc ? `<p class="project-summary">${escapeHtml(rawDesc)}</p>` : ''}
             ${roleSummary ? `<p class="project-role"><strong>${escapeHtml(t.roleLabel || 'Mon rôle')}</strong> ${escapeHtml(roleSummary)}</p>` : ''}
             ${techRowHTML}
+            ${activityHTML}
             ${footerHTML}
         </div>
     `;
@@ -2713,14 +2748,14 @@ function createExperienceItem(exp, expIndex) {
     const hasDescription = Boolean(exp.description && String(exp.description).trim());
     const readMoreText = getTranslationStringByPath('experiences.readMore') || 'En savoir plus';
     const visitText = getTranslationStringByPath('experiences.visitLink') || 'Visiter';
-    const iconClass = getExperienceIconClass(exp);
-    const indexLabel = String(expIndex + 1).padStart(2, '0');
+    // Tout est en cours aujourd'hui : seule une période datée apporte une information.
+    const isCurrent = /^current(ly)?$|^en cours$/i.test(String(exp.period || '').trim());
 
     const orgHtml = exp.organization
         ? `<span class="experience-org">${escapeHtml(sanitizeDisplayDashes(localizeContent(exp.organization)))}</span>`
         : '';
-    const periodHtml = exp.period
-        ? `<p class="experience-period"><i class="fas fa-calendar-alt" aria-hidden="true"></i><span>${escapeHtml(sanitizeDisplayDashes(localizeContent(exp.period)))}</span></p>`
+    const periodHtml = exp.period && !isCurrent
+        ? `<p class="experience-period"><span>${escapeHtml(sanitizeDisplayDashes(localizeContent(exp.period)))}</span></p>`
         : '';
     const descHtml = hasDescription
         ? `<div class="experience-desc-wrap" data-collapsed="true">
@@ -2741,10 +2776,7 @@ function createExperienceItem(exp, expIndex) {
         : '';
 
     item.innerHTML = `
-        <div class="experience-card-glow" aria-hidden="true"></div>
-        <span class="experience-card-index" aria-hidden="true">${indexLabel}</span>
         <div class="experience-card-top">
-            <div class="experience-card-icon" aria-hidden="true"><i class="${iconClass}"></i></div>
             <div class="experience-card-heading">
                 <h3 class="experience-title">${escapeHtml(sanitizeDisplayDashes(localizeContent(exp.title)))}</h3>
                 ${orgHtml}
@@ -3877,25 +3909,15 @@ function renderSkillsCategoriesGrid(skillsData) {
         const names = skills.slice().sort(function (a, b) {
             return (Number(b.level) || 0) - (Number(a.level) || 0);
         }).map(function (skill) {
-            return '<span class="skill-chip">' + escapeHtml(skill.name) + '</span>';
+            // Seules les certifications renvoient vers une preuve ; les autres liens mènent au site de l'outil.
+            const url = meta.certifications ? String(skill.link || '').trim() : '';
+            return '<li>' + (/^https?:/i.test(url)
+                ? '<a href="' + escapeAttr(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(skill.name) + '</a>'
+                : escapeHtml(skill.name)) + '</li>';
         }).join('');
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'skill-category-card' + (meta.cardano ? ' skill-category-card--cardano' : '');
-        card.dataset.category = categoryKey;
-        card.setAttribute('role', 'listitem');
-        card.setAttribute('aria-label', getSkillCategoryLabel(meta.labelKey));
-
-        card.innerHTML =
-            '<span class="skill-category-card-icon"><i class="' + meta.icon + '" aria-hidden="true"></i></span>' +
-            '<span class="skill-category-card-title">' + escapeHtml(getSkillCategoryLabel(meta.labelKey)) + '</span>' +
-            '<span class="skill-category-card-count">' + escapeHtml(getSkillCountLabel(skills.length, meta.certifications)) + '</span>' +
-            '<span class="skill-category-card-names">' + names + '</span>' +
-            '<i class="fas fa-chevron-right skill-category-card-arrow" aria-hidden="true"></i>';
-
-        card.addEventListener('click', function () {
-            openSkillsCategory(categoryKey);
-        });
+        const card = document.createElement('div');
+        card.className = 'skill-row' + (meta.certifications ? ' skill-row--proofs' : '');
+        card.innerHTML = '<h3>' + escapeHtml(getSkillCategoryLabel(meta.labelKey)) + '</h3><ul>' + names + '</ul>';
 
         grid.appendChild(card);
     });
@@ -4178,6 +4200,7 @@ function initPortfolioBackground() {
  * Initialise les animations au scroll pour les éléments
  */
 function initScrollAnimations() {
+    if (!isAdminPage()) return; // Page publique : le contenu s'affiche tout de suite.
     // Sélectionner tous les éléments à animer
     const animatedElements = document.querySelectorAll('.skill-category, .skill-category-card, .project-card, .article-item, .experience-card, .service-card');
     

@@ -30,12 +30,14 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800;900&family=Nunito:wght@300;400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
 
     <link rel="preload" href="articles.json" as="fetch" type="application/json" crossorigin>
     
     <!-- Styles personnalisés -->
-    <link rel="stylesheet" href="style.css">
+    <!-- style.css est placé dans une couche : brand.css a toujours le dernier mot -->
+    <link rel="preload" href="style.css" as="style">
+    <style>@import url("style.css") layer(base);</style>
     <!-- Page publique uniquement (admin.html ne charge pas ce fichier) -->
     <link rel="stylesheet" href="brand.css">
 </head>
@@ -48,47 +50,18 @@
                     document.body.setAttribute('data-theme', theme);
                     document.documentElement.setAttribute('data-theme', theme);
                     var meta = document.querySelector('meta[name="theme-color"]');
-                    if (meta) meta.setAttribute('content', theme === 'dark' ? '#030f2e' : '#ffffff');
+                    if (meta) meta.setAttribute('content', theme === 'dark' ? '#121416' : '#ffffff');
                 }
             } catch (e) { /* thème clair par défaut via attribut HTML */ }
         })();
     </script>
-    <!-- Indicateur de progression de défilement (scroll) -->
-    <div id="scrollProgressBar" class="scroll-progress-bar" aria-hidden="true"></div>
-
-    <!-- Arrière-plan unifié (fixe, sans coutures entre sections) -->
-    <div class="portfolio-bg" aria-hidden="true">
-        <div class="portfolio-bg__base"></div>
-        <div class="portfolio-bg__mesh"></div>
-        <div class="portfolio-bg__grid"></div>
-        <div class="portfolio-bg__vignette"></div>
-        <div class="portfolio-bg__glow portfolio-bg__glow--1"></div>
-        <div class="portfolio-bg__glow portfolio-bg__glow--2"></div>
-        <div class="portfolio-bg__glow portfolio-bg__glow--3"></div>
-    </div>
-
     <!-- En-tête : barre contact + navigation flottante (design type « pilule ») -->
     <header class="site-header" id="siteHeader">
-        <div class="preheader" aria-label="Contact rapide">
-            <div class="container preheader-inner">
-                <a href="mailto:mwatsimulamoolivier@gmail.com" class="preheader-mail">
-                    <i class="fas fa-envelope" aria-hidden="true"></i>
-                    <span>mwatsimulamoolivier@gmail.com</span>
-                </a>
-                <div class="preheader-social">
-                    <a href="https://x.com/OlivierMWATSIM1" class="preheader-social-link" target="_blank" rel="noopener" title="X (Twitter)" aria-label="X (Twitter)"><i class="fab fa-twitter" aria-hidden="true"></i></a>
-                    <a href="https://t.me/OlivierMWATSIMULAMO" class="preheader-social-link" target="_blank" rel="noopener" title="Telegram" aria-label="Telegram"><i class="fab fa-telegram-plane" aria-hidden="true"></i></a>
-                    <a href="https://wa.me/243974380853" class="preheader-social-link" target="_blank" rel="noopener" title="WhatsApp" aria-label="WhatsApp"><i class="fab fa-whatsapp" aria-hidden="true"></i></a>
-                    <a href="https://github.com/mwatsimulamo" class="preheader-social-link" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub"><i class="fab fa-github" aria-hidden="true"></i></a>
-                </div>
-            </div>
-        </div>
         <div class="navbar-shell">
             <nav class="navbar navbar--floating" id="navbar">
                 <div class="container navbar-inner">
                     <div class="nav-brand">
-                        <span class="nav-brand-mark" aria-hidden="true">OM</span>
-                        <a href="#accueil">Mwatsimulamo</a>
+                        <a href="#accueil">Olivier Mwatsimulamo</a>
                     </div>
                     <ul class="nav-menu" id="navMenu">
                         <li><a href="#projets" class="nav-link" data-i18n="nav.projects">Projets</a></li>
@@ -108,8 +81,8 @@
                                     <i class="fas fa-chevron-down lang-btn__chevron" aria-hidden="true"></i>
                                 </button>
                                 <div class="lang-dropdown" id="langDropdown" role="listbox" aria-labelledby="langBtn">
-                                    <button type="button" class="lang-option" data-lang="fr" role="option">🇫🇷 Français</button>
-                                    <button type="button" class="lang-option" data-lang="en" role="option">🇬🇧 English</button>
+                                    <button type="button" class="lang-option" data-lang="fr" role="option">Français</button>
+                                    <button type="button" class="lang-option" data-lang="en" role="option">English</button>
                                 </div>
                             </div>
                             <button class="theme-toggle-btn" id="themeToggleBtn" type="button" title="Activer le mode clair" aria-label="Activer le mode clair">
@@ -131,38 +104,40 @@
     <section id="accueil" class="hero">
         <div class="container hero-grid">
             <div class="hero-copy">
-                <p class="hero-eyebrow" data-i18n="hero.eyebrow">UI/UX & développement Web3 · Goma, RD Congo</p>
+                <p class="hero-eyebrow" data-i18n="hero.eyebrow">Goma, RD Congo</p>
                 <h1 class="hero-title"><span class="hero-title-name">Olivier Mwatsimulamo</span></h1>
-                <p class="hero-lead" data-i18n="hero.lead">Je conçois des produits Web3 utiles et j'aide l'écosystème Cardano à grandir, depuis Goma.</p>
+                <p class="hero-lead" data-i18n="hero.lead">Je conçois et développe des produits Web3, et j'évalue ceux que la communauté Cardano finance.</p>
                 <div class="hero-actions-row">
                     <a href="#projets" class="btn hero-btn-primary" data-i18n="hero.ctaProjects">Voir mes projets</a>
                     <a href="#contact" class="btn hero-btn-ghost" data-i18n="hero.ctaPrimary">Me contacter</a>
                     <a href="#cv" class="hero-cv-link" data-i18n="hero.ctaCv">Mon CV</a>
                 </div>
-                <ul class="hero-proofs">
-                    <li>
-                        <strong data-i18n="hero.proofs.intersect.title">Élu dans 2 comités d'Intersect</strong>
-                        <span data-i18n="hero.proofs.intersect.desc">Open Source, Membership & Community</span>
-                    </li>
-                    <li>
-                        <strong data-i18n="hero.proofs.catalyst.title">Réviseur de jalons</strong>
-                        <span data-i18n="hero.proofs.catalyst.desc">Project Catalyst, Cardano</span>
-                    </li>
-                    <li>
-                        <strong data-i18n="hero.proofs.safrochain.title">Opérateur de validateur</strong>
-                        <span data-i18n="hero.proofs.safrochain.desc">Réseau Safrochain</span>
-                    </li>
-                </ul>
             </div>
             <div class="hero-visual">
-                <div class="hero-visual-deco" aria-hidden="true">
-                    <span class="hero-shape hero-shape--navy"></span>
-                    <span class="hero-shape hero-shape--teal"></span>
-                </div>
                 <div class="hero-photo-wrap">
                     <img src="assets/images/profile.png" alt="Olivier Mwatsimulamo" class="hero-photo" width="520" height="620" loading="eager" fetchpriority="high" decoding="async">
                 </div>
             </div>
+        </div>
+        <div class="container">
+            <h2 class="ledger-title" data-i18n="ledger.title">Mandats en cours, vérifiables à la source</h2>
+            <ul class="ledger">
+                <li>
+                    <strong data-i18n="ledger.osc.role">Membre élu</strong>
+                    <span data-i18n="ledger.osc.org">Open Source Committee, Intersect</span>
+                    <a href="https://opensourcecommittee.docs.intersectmbo.org/about/readme/committee-members" target="_blank" rel="noopener" data-i18n="ledger.osc.proof">Liste officielle des membres</a>
+                </li>
+                <li>
+                    <strong data-i18n="ledger.mcc.role">Membre élu</strong>
+                    <span data-i18n="ledger.mcc.org">Membership &amp; Community Committee, Intersect</span>
+                    <a href="https://membershipcommittee.docs.intersectmbo.org/about/committee-members" target="_blank" rel="noopener" data-i18n="ledger.mcc.proof">Liste officielle des membres</a>
+                </li>
+                <li>
+                    <strong data-i18n="ledger.validator.role">Opérateur de validateur</strong>
+                    <span data-i18n="ledger.validator.org">Réseau Safrochain</span>
+                    <a href="https://explorer.safrochain.com/validator/addr_safrovaloper1tfq0t2xyp6jffxvse4zfej23jnv6trqxwhuqju" target="_blank" rel="noopener" data-i18n="ledger.validator.proof">Explorateur de la blockchain</a>
+                </li>
+            </ul>
         </div>
     </section>
 
@@ -170,13 +145,8 @@
     <section id="impact" class="section impact-section">
         <div class="container impact-layout">
             <header class="impact-head">
-                <div class="impact-head-deco" aria-hidden="true">
-                    <span class="impact-shape impact-shape--navy"></span>
-                    <span class="impact-shape impact-shape--teal"></span>
-                    <div class="impact-head-tenure" id="impactHeadTenure"></div>
-                </div>
-                <h2 class="section-title impact-section-title" data-i18n="impact.title">Impact in Numbers</h2>
-                <p class="impact-intro" data-i18n="impact.intro">Measurable contributions across the Cardano and Web3 ecosystem.</p>
+                <h2 class="section-title impact-section-title" data-i18n="impact.title">En chiffres</h2>
+                <p class="impact-intro" data-i18n="impact.intro">Mon travail dans Cardano et le Web3.</p>
             </header>
             <div class="impact-body">
                 <div class="impact-stage" id="impactMetricsRoot" aria-live="polite"></div>
@@ -189,8 +159,8 @@
         <div class="container">
             <header class="projects-section-head">
                 <div class="projects-head-text">
-                    <h2 class="section-title projects-section-title" data-i18n="projects.title">Contributions aux projets</h2>
-                    <p class="projects-intro" data-i18n="projects.intro">Trouvez ici les projets récents sur lesquels j'ai contribué : ils combinent à la fois le Web2 et le Web3 et témoignent de mes capacités à livrer des réalisations concrètes. Vos suggestions, conseils ou appréciations pour améliorer ces projets sont les bienvenues.</p>
+                    <h2 class="section-title projects-section-title" data-i18n="projects.title">Projets</h2>
+                    <p class="projects-intro" data-i18n="projects.intro">Le nombre de contributions est lu en direct sur GitHub.</p>
                 </div>
             </header>
             <div class="projects-grid" id="projectsGrid">
@@ -205,16 +175,11 @@
         <div class="container">
             <header class="experiences-section-head">
                 <div class="experiences-head-copy">
-                    <div class="experiences-head-deco" aria-hidden="true">
-                        <span class="experiences-shape experiences-shape--navy"></span>
-                        <span class="experiences-shape experiences-shape--teal"></span>
-                    </div>
                     <h2 class="section-title experiences-section-title" data-i18n="experiences.title">Expériences</h2>
-                    <p class="experiences-intro" data-i18n="experiences.intro">Parcours professionnel et engagements au sein de l'écosystème Cardano et Web3, chaque rôle raconte une facette de mon expertise.</p>
+                    <p class="experiences-intro" data-i18n="experiences.intro">Mes engagements actuels.</p>
                 </div>
             </header>
             <div class="experiences-stage">
-                <div class="experiences-timeline-line" aria-hidden="true"></div>
                 <div class="experiences-list" id="experiencesList" role="list">
                     <div class="loading" data-i18n="experiences.loading">Chargement des expériences...</div>
                 </div>
@@ -227,72 +192,46 @@
         <div class="container">
             <header class="services-section-head">
                 <div class="services-head-copy">
-                    <div class="services-head-deco" aria-hidden="true">
-                        <span class="services-shape services-shape--navy"></span>
-                        <span class="services-shape services-shape--teal"></span>
-                    </div>
                     <h2 class="section-title services-section-title" data-i18n="services.title">Services</h2>
-                    <p class="services-intro" data-i18n="services.intro">Je réunis design, données, Web3 et la blockchain Cardano pour des résultats concrets : interfaces soignées, contenus clairs, formation pratique et accompagnement fiable de vos projets.</p>
-                    <a href="#contact" class="btn btn-primary services-section-cta">
-                        <i class="fas fa-paper-plane" aria-hidden="true"></i>
-                        <span data-i18n="services.cta">Me contacter</span>
-                    </a>
+                    <p class="services-intro" data-i18n="services.intro">Ce que je peux faire pour votre projet.</p>
                 </div>
             </header>
             <div class="services-grid" role="list">
                 <article class="service-card" role="listitem">
-                    <div class="service-card-glow" aria-hidden="true"></div>
-                    <span class="service-card-index" aria-hidden="true">01</span>
                     <div class="service-card-top">
-                        <div class="service-card-icon" aria-hidden="true"><i class="fas fa-palette"></i></div>
-                        <h3 class="service-card-title" data-i18n="services.cards.ui.title">UI/UX & développement Web3</h3>
+                        <h3 class="service-card-title" data-i18n="services.cards.ui.title">UI/UX &amp; développement Web3</h3>
                     </div>
-                    <p class="service-card-desc" data-i18n="services.cards.ui.desc">Interfaces utilisateur, parcours clairs et développement orienté produit.</p>
+                    <p class="service-card-desc" data-i18n="services.cards.ui.desc">Maquettes, parcours utilisateur et développement d'applications connectées à Cardano.</p>
                 </article>
                 <article class="service-card" role="listitem">
-                    <div class="service-card-glow" aria-hidden="true"></div>
-                    <span class="service-card-index" aria-hidden="true">02</span>
                     <div class="service-card-top">
-                        <div class="service-card-icon" aria-hidden="true"><i class="fas fa-database"></i></div>
                         <h3 class="service-card-title" data-i18n="services.cards.data.title">Bases de données</h3>
                     </div>
                     <p class="service-card-desc" data-i18n="services.cards.data.desc">Conception, modélisation et gestion de bases de données.</p>
                 </article>
                 <article class="service-card" role="listitem">
-                    <div class="service-card-glow" aria-hidden="true"></div>
-                    <span class="service-card-index" aria-hidden="true">03</span>
                     <div class="service-card-top">
-                        <div class="service-card-icon" aria-hidden="true"><i class="fas fa-clipboard-check"></i></div>
-                        <h3 class="service-card-title" data-i18n="services.cards.review.title">Revue de projets Web2 & Web3</h3>
+                        <h3 class="service-card-title" data-i18n="services.cards.review.title">Revue de projets Web2 &amp; Web3</h3>
                     </div>
-                    <p class="service-card-desc" data-i18n="services.cards.review.desc">Lecture critique des livrables et des jalons.</p>
+                    <p class="service-card-desc" data-i18n="services.cards.review.desc">Lecture critique des livrables, des jalons et des preuves de réalisation.</p>
                 </article>
                 <article class="service-card" role="listitem">
-                    <div class="service-card-glow" aria-hidden="true"></div>
-                    <span class="service-card-index" aria-hidden="true">04</span>
                     <div class="service-card-top">
-                        <div class="service-card-icon" aria-hidden="true"><i class="fas fa-chalkboard-teacher"></i></div>
-                        <h3 class="service-card-title" data-i18n="services.cards.content.title">Contenus Web3 & formation</h3>
+                        <h3 class="service-card-title" data-i18n="services.cards.content.title">Contenus Web3 &amp; formation</h3>
                     </div>
-                    <p class="service-card-desc" data-i18n="services.cards.content.desc">Création de contenus et formation.</p>
+                    <p class="service-card-desc" data-i18n="services.cards.content.desc">Articles, tutoriels et sessions de formation pour équipes et communautés.</p>
                 </article>
                 <article class="service-card" role="listitem">
-                    <div class="service-card-glow" aria-hidden="true"></div>
-                    <span class="service-card-index" aria-hidden="true">05</span>
                     <div class="service-card-top">
-                        <div class="service-card-icon" aria-hidden="true"><i class="fas fa-server"></i></div>
-                        <h3 class="service-card-title" data-i18n="services.cards.stakepool.title">Stakepool Safrochain & infrastructure</h3>
+                        <h3 class="service-card-title" data-i18n="services.cards.stakepool.title">Validateur Safrochain &amp; infrastructure</h3>
                     </div>
-                    <p class="service-card-desc" data-i18n="services.cards.stakepool.desc">Setup VPS, déploiement et maintenance du nœud Safrochain, gestion et monitoring de votre stakepool.</p>
+                    <p class="service-card-desc" data-i18n="services.cards.stakepool.desc">Installation du VPS, déploiement, maintenance et surveillance de votre nœud.</p>
                 </article>
                 <article class="service-card" role="listitem">
-                    <div class="service-card-glow" aria-hidden="true"></div>
-                    <span class="service-card-index" aria-hidden="true">06</span>
                     <div class="service-card-top">
-                        <div class="service-card-icon" aria-hidden="true"><i class="fas fa-globe"></i></div>
-                        <h3 class="service-card-title" data-i18n="services.cards.ambassador.title">Blockchains Ambassador</h3>
+                        <h3 class="service-card-title" data-i18n="services.cards.ambassador.title">Ambassadeur blockchain</h3>
                     </div>
-                    <p class="service-card-desc" data-i18n="services.cards.ambassador.desc">Plaidoyer et représentation multi-chaînes.</p>
+                    <p class="service-card-desc" data-i18n="services.cards.ambassador.desc">Représentation et animation de communautés, d'abord autour de Cardano.</p>
                 </article>
             </div>
         </div>
@@ -306,7 +245,7 @@
             </div>
 
             <div class="skills-stage" id="skillsStage">
-                <div class="skills-categories-grid" id="skillsCategoriesGrid" role="list" aria-label="Catégories de compétences"></div>
+                <div class="skills-categories-grid" id="skillsCategoriesGrid"></div>
             </div>
         </div>
     </section>
@@ -314,7 +253,7 @@
     <!-- Section Articles -->
     <section id="articles" class="section section-alt">
         <div class="container">
-            <h2 class="section-title" data-i18n="articles.title">Articles & Publications</h2>
+            <h2 class="section-title" data-i18n="articles.title">Articles</h2>
             <div class="article-filters" id="articleFilters">
                 <input type="search" id="articleSearchInput" class="article-filter-input" data-i18n-placeholder="articles.searchPlaceholder" placeholder="Rechercher un article (titre, auteur, contenu...)">
                 <select id="articleCategoryFilter" class="article-filter-select">
@@ -331,7 +270,7 @@
     <!-- Section CV -->
     <section id="cv" class="section">
         <div class="container">
-            <h2 class="section-title" data-i18n="cv.title">Mon CV</h2>
+            <h2 class="section-title" data-i18n="cv.title">CV</h2>
             <div class="cv-content">
                 <div class="cv-actions">
                     <button type="button" class="btn btn-secondary" id="toggleCvPreviewBtn">
@@ -354,11 +293,11 @@
     <!-- Section Contact -->
     <section id="contact" class="section section-alt contact-section">
         <div class="container">
-            <h2 class="section-title" data-i18n="contact.title">Contactez-moi</h2>
+            <h2 class="section-title" data-i18n="contact.title">Contact</h2>
             <div class="contact-content">
                 <div class="contact-info">
                     <h3 class="contact-info-title" data-i18n="contact.social">Contact direct</h3>
-                    <p class="contact-info-desc" data-i18n="contact.socialDesc">Retrouvez-moi sur les plateformes ci-dessous.</p>
+                    <p class="contact-info-desc" data-i18n="contact.socialDesc">Un projet, une formation ou une collaboration ? Écrivez-moi où vous préférez.</p>
                     <div class="social-links">
                         <a href="mailto:mwatsimulamoolivier@gmail.com" class="social-link" target="_blank" rel="noopener" title="Email">
                             <i class="fas fa-envelope"></i>
@@ -387,11 +326,6 @@
                     </div>
 
                     <article class="newsletter-card cardano-highlight" id="newsletter" aria-labelledby="newsletterTitle">
-                        <div class="newsletter-card-glow" aria-hidden="true"></div>
-                        <div class="newsletter-card-icon" aria-hidden="true">
-                            <i class="fas fa-envelope-open-text"></i>
-                        </div>
-                        <p class="newsletter-card-kicker" data-i18n="newsletter.kicker">Newsletter</p>
                         <h3 class="newsletter-card-title" id="newsletterTitle" data-i18n="newsletter.title">Restez informé de mes publications</h3>
                         <form class="newsletter-form" id="newsletterForm" novalidate>
                             <label class="sr-only" for="newsletterEmail" data-i18n="newsletter.emailLabel">Adresse email</label>
@@ -405,7 +339,6 @@
                                 placeholder="votre@email.com"
                             >
                             <button type="submit" class="btn btn-primary newsletter-submit" id="newsletterSubmitBtn">
-                                <i class="fas fa-bell" aria-hidden="true"></i>
                                 <span data-i18n="newsletter.submit">S'inscrire</span>
                             </button>
                         </form>
@@ -413,7 +346,7 @@
                     </article>
                 </div>
                 <div class="contact-form-container">
-                    <h3 class="contact-form-title" data-i18n="contact.form">Formulaire de contact</h3>
+                    <h3 class="contact-form-title" data-i18n="contact.form">Écrivez-moi</h3>
                     <form class="contact-form" id="contactForm">
                         <div class="contact-form-row">
                             <div class="form-group">
@@ -457,26 +390,6 @@
             </button>
             <h3 class="project-desc-modal-title" id="projectDescModalTitle"></h3>
             <div class="project-desc-modal-body" id="projectDescModalBody"></div>
-        </div>
-    </div>
-
-    <!-- Modal compétences par catégorie -->
-    <div class="skills-modal-overlay" id="skillsModalOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="skillsModalTitle">
-        <div class="skills-modal" id="skillsModal" tabindex="-1">
-            <button type="button" class="skills-modal-close" id="skillsModalClose" aria-label="Fermer">
-                <i class="fas fa-times" aria-hidden="true"></i>
-            </button>
-            <header class="skills-modal-head">
-                <div class="skills-modal-icon" id="skillsModalIcon" aria-hidden="true"></div>
-                <div class="skills-modal-head-text">
-                    <p class="skills-modal-kicker" data-i18n="skills.modalKicker">Catégorie</p>
-                    <h3 class="skills-modal-title" id="skillsModalTitle"></h3>
-                    <p class="skills-modal-count" id="skillsModalCount"></p>
-                </div>
-            </header>
-            <div class="skills-modal-body">
-                <div class="skills-grid" id="skillsModalGrid"></div>
-            </div>
         </div>
     </div>
 
