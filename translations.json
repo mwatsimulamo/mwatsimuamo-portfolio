@@ -87,7 +87,7 @@
     },
     "experiences": {
       "title": "Expériences",
-      "intro": "Mes engagements actuels.",
+      "intro": "Mes autres engagements.",
       "loading": "Chargement des expériences...",
       "noExperiences": "Aucune expérience renseignée pour le moment.",
       "readMore": "Lire la suite",
@@ -130,7 +130,8 @@
       "roleLabel": "Mon rôle"
     },
     "articles": {
-      "title": "Articles",
+      "title": "Articles et publications",
+      "intro": "Analyses, guides et opportunités autour de Cardano et du Web3.",
       "loading": "Chargement des articles...",
       "noArticles": "Aucun article disponible pour le moment.",
       "readArticle": "Lire l'article",
@@ -193,26 +194,26 @@
       "backToTop": "Retour en haut"
     },
     "ledger": {
-      "title": "Mandats en cours, vérifiables à la source",
+      "title": "Mes rôles actuels, avec leurs sources",
       "osc": {
         "role": "Membre élu",
         "org": "Open Source Committee, Intersect",
-        "proof": "Liste officielle des membres"
+        "proof": "Liste officielle"
       },
       "mcc": {
         "role": "Membre élu",
         "org": "Membership & Community Committee, Intersect",
-        "proof": "Liste officielle des membres"
-      },
-      "validator": {
-        "role": "Opérateur de validateur",
-        "org": "Réseau Safrochain",
-        "proof": "Explorateur de la blockchain"
+        "proof": "Liste officielle"
       },
       "ambassador": {
         "role": "Ambassadeur Cardano",
         "org": "Programme des ambassadeurs, Cardano",
         "proof": "Annuaire officiel"
+      },
+      "hub": {
+        "role": "Membre et formateur Web3",
+        "org": "Goma Hub",
+        "proof": "Goma Hub sur X"
       }
     },
     "field": {
@@ -313,7 +314,7 @@
     },
     "experiences": {
       "title": "Experience",
-      "intro": "My current commitments.",
+      "intro": "My other commitments.",
       "loading": "Loading experience...",
       "noExperiences": "No experience listed yet.",
       "readMore": "Read more",
@@ -356,7 +357,8 @@
       "roleLabel": "My role"
     },
     "articles": {
-      "title": "Articles",
+      "title": "Articles and publications",
+      "intro": "Analysis, guides and opportunities around Cardano and Web3.",
       "loading": "Loading articles...",
       "noArticles": "No articles available at the moment.",
       "readArticle": "Read article",
@@ -419,26 +421,26 @@
       "backToTop": "Back to top"
     },
     "ledger": {
-      "title": "Current mandates, checkable at the source",
+      "title": "My current roles, with their sources",
       "osc": {
         "role": "Elected member",
         "org": "Open Source Committee, Intersect",
-        "proof": "Official member list"
+        "proof": "Official list"
       },
       "mcc": {
         "role": "Elected member",
         "org": "Membership & Community Committee, Intersect",
-        "proof": "Official member list"
-      },
-      "validator": {
-        "role": "Validator operator",
-        "org": "Safrochain network",
-        "proof": "Blockchain explorer"
+        "proof": "Official list"
       },
       "ambassador": {
         "role": "Cardano Ambassador",
         "org": "Ambassador Program, Cardano",
         "proof": "Official directory"
+      },
+      "hub": {
+        "role": "Member and Web3 trainer",
+        "org": "Goma Hub",
+        "proof": "Goma Hub on X"
       }
     },
     "field": {
