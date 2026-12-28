@@ -10,8 +10,11 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" sizes="64x64" href="assets/images/favicon-64.png">
+    <!-- L'ancienne feuille dans une couche : admin.css l'emporte toujours -->
+    <style>@import url("style.css") layer(base);</style>
+    <link rel="stylesheet" href="admin.css">
 </head>
 <body data-page="admin" data-theme="light">
     <script>
@@ -27,21 +30,24 @@
     </script>
 
     <div id="adminAuthScreen" class="admin-auth-screen">
+        <div class="admin-auth-brand" aria-hidden="true">
+            <img src="assets/images/olivier-mwatsimulamo.jpg" alt="">
+            <p>L’atelier<br>d’Olivier</p>
+        </div>
         <div class="admin-auth-screen-inner">
-            <div class="admin-auth-screen-icon"><i class="fas fa-lock" aria-hidden="true"></i></div>
-            <h1 class="admin-auth-screen-title">Administration</h1>
-            <p class="admin-auth-screen-text">Connectez-vous pour gérer le contenu du portfolio.</p>
+            <h1 class="admin-auth-screen-title">Content de te revoir</h1>
+            <p class="admin-auth-screen-text">Connecte-toi pour mettre ton portfolio à jour.</p>
             <form id="adminInlineLoginForm" class="admin-inline-login-form" autocomplete="on">
-                <label class="admin-modal-label" for="adminInlineEmail">Email Supabase</label>
+                <label class="admin-modal-label" for="adminInlineEmail">Email</label>
                 <input type="email" id="adminInlineEmail" placeholder="exemple@domaine.com" autocomplete="username" required>
-                <label class="admin-modal-label" for="adminInlinePassword">Mot de passe Supabase</label>
+                <label class="admin-modal-label" for="adminInlinePassword">Mot de passe</label>
                 <div class="admin-password-wrap">
                     <input type="password" id="adminInlinePassword" placeholder="Mot de passe" autocomplete="current-password" required>
                     <button type="button" class="admin-password-toggle" id="adminInlineTogglePassword" aria-label="Afficher le mot de passe" title="Afficher le mot de passe">
                         <i class="fas fa-eye" aria-hidden="true"></i>
                     </button>
                 </div>
-                <button type="submit" class="btn btn-primary admin-inline-submit" id="adminInlineSubmit"><i class="fas fa-sign-in-alt" aria-hidden="true"></i> Se connecter</button>
+                <button type="submit" class="btn btn-primary admin-inline-submit" id="adminInlineSubmit">Se connecter</button>
             </form>
             <a href="/" class="admin-auth-screen-back">← Retour au portfolio</a>
         </div>
@@ -49,33 +55,54 @@
 
     <div id="adminDashboard" class="admin-dashboard" hidden>
         <aside class="admin-page-sidebar" aria-label="Navigation administration">
-            <div class="admin-sidebar-brand">
-                <span class="admin-sidebar-brand-mark" aria-hidden="true">O</span>
-                <span class="admin-sidebar-brand-text">Administration</span>
-            </div>
+            <a class="admin-sidebar-brand" href="/" target="_blank" rel="noopener" title="Voir le site">
+                <img src="assets/images/olivier-mwatsimulamo.jpg" alt="">
+                <span>Olivier<br>Mwatsimulamo</span>
+            </a>
             <nav class="admin-page-sidebar-nav" aria-label="Sections administration">
-                <button type="button" class="admin-page-tab admin-page-tab--active" data-admin-tab="articles" aria-current="page"><i class="fas fa-newspaper" aria-hidden="true"></i> Articles</button>
-                <button type="button" class="admin-page-tab" data-admin-tab="projects"><i class="fas fa-folder-open" aria-hidden="true"></i> Projets</button>
-                <button type="button" class="admin-page-tab" data-admin-tab="experiences"><i class="fas fa-briefcase" aria-hidden="true"></i> Expériences</button>
-                <button type="button" class="admin-page-tab" data-admin-tab="skills"><i class="fas fa-code" aria-hidden="true"></i> Compétences</button>
-                <button type="button" class="admin-page-tab" data-admin-tab="impact"><i class="fas fa-chart-line" aria-hidden="true"></i> Impact</button>
+                <button type="button" class="admin-page-tab admin-page-tab--active" data-admin-tab="home" aria-current="page"><i class="fas fa-house" aria-hidden="true"></i><span>Accueil</span></button>
+                <button type="button" class="admin-page-tab" data-admin-tab="articles"><i class="fas fa-newspaper" aria-hidden="true"></i><span>Articles</span><b data-count="articles"></b></button>
+                <button type="button" class="admin-page-tab" data-admin-tab="projects"><i class="fas fa-folder-open" aria-hidden="true"></i><span>Projets</span><b data-count="projects"></b></button>
+                <button type="button" class="admin-page-tab" data-admin-tab="experiences"><i class="fas fa-briefcase" aria-hidden="true"></i><span>Expériences</span><b data-count="experiences"></b></button>
+                <button type="button" class="admin-page-tab" data-admin-tab="skills"><i class="fas fa-shapes" aria-hidden="true"></i><span>Compétences</span><b data-count="skills"></b></button>
+                <button type="button" class="admin-page-tab" data-admin-tab="impact"><i class="fas fa-chart-simple" aria-hidden="true"></i><span>Impact</span><b data-count="impact"></b></button>
             </nav>
             <div class="admin-sidebar-footer">
-                <p class="admin-session-status" id="adminSessionStatus" aria-live="polite">Non connecté à Supabase</p>
-                <a href="/" class="admin-page-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Portfolio</a>
-                <button type="button" class="btn btn-secondary admin-sidebar-logout" id="adminPageLogoutBtn"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Déconnexion</button>
+                <p class="admin-session-status" id="adminSessionStatus" aria-live="polite">Non connecté</p>
+                <button type="button" class="admin-sidebar-logout" id="adminPageLogoutBtn"><i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i> Déconnexion</button>
             </div>
         </aside>
         <div class="admin-page-content">
+            <header class="admin-topbar">
+                <button type="button" class="admin-search-btn" id="adminSearchBtn">
+                    <i class="fas fa-magnifying-glass" aria-hidden="true"></i><span>Chercher<span class="long"> ou faire quelque chose</span></span><kbd>Ctrl K</kbd>
+                </button>
+                <button type="button" class="admin-sync" id="adminSync" data-state="idle" aria-live="polite"><i aria-hidden="true"></i><span>À jour</span></button>
+                <button type="button" class="admin-icon-btn" id="adminThemeBtn" aria-label="Changer de thème" title="Changer de thème"><i class="fas fa-moon" aria-hidden="true"></i></button>
+                <a class="admin-icon-btn" href="/" target="_blank" rel="noopener" aria-label="Voir le site" title="Voir le site"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                <button type="button" class="admin-icon-btn admin-topbar-logout" id="adminTopbarLogout" aria-label="Déconnexion" title="Déconnexion"><i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i></button>
+            </header>
             <main class="admin-page-main">
+    <!-- Accueil : rempli par js/admin-studio.js -->
+    <div id="adminHomePanel" class="admin-panel admin-panel--page"></div>
+
 <!-- Panneau d'Administration -->
     <div id="adminPanel" class="admin-panel admin-panel--page" >
         <div class="admin-content">
-            <div class="admin-header">
-                <h2><i class="fas fa-cog"></i> Administration des Articles</h2>
-                <button class="admin-close" id="closeAdminBtn">
-                    <i class="fas fa-times"></i>
-                </button>
+            <div class="admin-header admin-header--list">
+                <div>
+                    <h2>Articles</h2>
+                    <p>Tes textes et tes publications ailleurs.</p>
+                </div>
+                <div class="admin-header-tools">
+                        <button type="button" class="btn btn-secondary" data-admin-import><i class="fas fa-paste" aria-hidden="true"></i> Coller des articles</button>
+                        <button type="button" class="btn btn-primary" data-admin-new="articles"><i class="fas fa-plus" aria-hidden="true"></i> Nouvel article</button>
+                </div>
+            </div>
+            <div class="admin-header admin-header--edit">
+                <button type="button" class="admin-back" data-admin-back="articles"><i class="fas fa-arrow-left" aria-hidden="true"></i> Articles</button>
+                <h2 data-editor-title>Nouvel article</h2>
+                <button type="button" class="admin-restart" data-admin-restart="articles" hidden>Repartir de zéro</button>
             </div>
             <div class="admin-body">
                 <form id="addArticleForm">
@@ -93,32 +120,32 @@
                     <div class="form-group" id="articleImageWrap">
                         <label for="articleImageFile">Image de couverture (fichier, optionnel)</label>
                         <input type="file" id="articleImageFile" accept="image/*">
-                        <small id="articleImageStatus" style="color: var(--text-secondary);">Choisissez un fichier image de couverture (optionnel).</small>
+                        <small id="articleImageStatus">Choisis une image de couverture (optionnel).</small>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="articleDate">Date de publication</label>
                         <input type="date" id="articleDate" name="date">
-                        <small style="color: var(--text-secondary);">Date réelle de l'article (importante pour l'affichage « il y a … »).</small>
+                        <small>Date réelle de l'article (importante pour l'affichage « il y a … »).</small>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="articleAuthor">Nom de l'auteur</label>
-                        <input type="text" id="articleAuthor" name="author" placeholder="Ex. Olivier Mwatsimuamo">
+                        <input type="text" id="articleAuthor" name="author" placeholder="Olivier Mwatsimulamo">
                     </div>
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="articleCategory">Catégorie</label>
                         <input type="text" id="articleCategory" name="category" list="articleCategoryOptions" placeholder="Saisir ou choisir une catégorie" autocomplete="off">
                         <datalist id="articleCategoryOptions"></datalist>
-                        <small style="color: var(--text-secondary); display: block; margin-top: 0.35rem;">Saisissez librement une catégorie ou choisissez une suggestion.</small>
+                        <small>Écris la tienne ou choisis une suggestion.</small>
                     </div>
                     <div class="form-group" id="articleFeaturedWrap" hidden>
-                        <label>
+                        <label class="admin-switch">
                             <input type="checkbox" id="articleIsFeatured" name="isFeatured">
                             Article à la une (max. 5)
                         </label>
-                        <small style="color: var(--text-secondary); display: block; margin-top: 0.35rem;">Les articles s’affichent par date de publication (plus récents en premier).</small>
+                        <small>Les articles s’affichent par date de publication (plus récents en premier).</small>
                     </div>
                     <div class="form-group" id="articleContentWrap">
-                        <label for="articleContent">Contenu complet de l'article (optionnel)</label>
+                        <label for="articleContent">Contenu de l’article *</label>
                         <div class="description-toolbar" data-target="articleContent">
                             <button type="button" class="toolbar-btn" data-heading="1" title="Titre 1">H1</button>
                             <button type="button" class="toolbar-btn" data-heading="2" title="Titre 2">H2</button>
@@ -148,36 +175,36 @@
                             <button type="button" class="toolbar-btn" data-block="left" title="Aligner à gauche"><i class="fas fa-align-left"></i></button>
                             <button type="button" class="toolbar-btn" data-image-local="1" title="Insérer une image locale"><i class="fas fa-image"></i></button>
                         </div>
-                        <textarea id="articleContent" name="content" rows="10" placeholder="Rédigez ici votre article complet (paragraphes, listes, etc.)."></textarea>
+                        <textarea id="articleContent" name="content" rows="10" placeholder="Écris ou colle ton article ici."></textarea>
                     </div>
                     <div class="form-group" id="articleSlugWrap">
                         <label for="articleSlug">Slug de partage (auto depuis le titre)</label>
                         <input type="text" id="articleSlug" name="slug" placeholder="auto-genere depuis le titre" readonly>
                     </div>
                     <div class="form-group" id="articleLinkWrap" style="display:none;">
-                        <label for="articleLink">Lien externe de l'article (optionnel)</label>
+                        <label for="articleLink">Lien de l’article *</label>
                         <input type="url" id="articleLink" name="link" placeholder="https://...">
                     </div>
                     <div class="form-group" id="articleExternalDescriptionWrap" style="display:none;">
                         <label for="articleExternalDescription">Description de l'article externe (optionnel)</label>
                         <textarea id="articleExternalDescription" name="externalDescription" rows="4" placeholder="Bref résumé du contenu externe..."></textarea>
                     </div>
+                    <div class="form-group" id="articleNotifyWrap">
+                        <label class="admin-switch"><input type="checkbox" id="articleNotify" checked> Prévenir les abonnés par email</label>
+                        <small id="articleNotifyHint"></small>
+                    </div>
                     <div class="admin-actions">
                         <p id="articleSubmitStatus" class="admin-submit-status" role="status" aria-live="polite"></p>
                         <button type="submit" class="btn btn-primary" id="articleSubmitBtn">
                             <i class="fas fa-plus"></i> Ajouter l'article
                         </button>
-                        <button type="button" class="btn btn-secondary" id="exportArticlesBtn">
-                            <i class="fas fa-download"></i> Exporter articles.json
-                        </button>
-                        <button type="button" class="btn btn-secondary" id="clearLocalArticlesBtn">
-                            <i class="fas fa-trash"></i> Effacer les articles locaux
-                        </button>
                     </div>
                 </form>
+                <aside class="admin-aside" aria-label="Avant de publier">
+                    <div class="admin-check" data-check="articles"></div>
                 <div class="admin-article-preview" id="articleEditorPreview">
-                    <h3>Aperçu en direct</h3>
-                    <p class="admin-article-preview-empty" id="articleEditorPreviewEmpty">Commencez à rédiger pour voir l’aperçu de l’article.</p>
+                    <h3>Aperçu</h3>
+                    <p class="admin-article-preview-empty" id="articleEditorPreviewEmpty">Commence à écrire pour voir l’aperçu.</p>
                     <article class="admin-article-preview-card" id="articleEditorPreviewCard" style="display:none;">
                         <h4 class="admin-article-preview-title" id="articleEditorPreviewTitle"></h4>
                         <p class="admin-article-preview-meta" id="articleEditorPreviewMeta"></p>
@@ -185,9 +212,22 @@
                         <div class="description-block admin-article-preview-body" id="articleEditorPreviewBody"></div>
                     </article>
                 </div>
+                </aside>
                 <div class="admin-articles-list" id="adminArticlesList">
-                    <h3>Articles enregistrés</h3>
-                    <div id="localArticlesList"></div>
+                    <div class="admin-list-tools">
+                        <label class="admin-filter"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="search" data-admin-filter="articles" placeholder="Filtrer" aria-label="Filtrer la liste"></label>
+                        <label class="admin-only-todo"><input type="checkbox" data-admin-todo="articles"> À compléter seulement</label>
+                    </div>
+                    <div id="localArticlesList" class="admin-list" data-list="articles"></div>
+                    <details class="admin-more">
+                        <summary>Autres actions</summary>
+                        <button type="button" class="btn btn-secondary" id="exportArticlesBtn">
+                            <i class="fas fa-download"></i> Exporter articles.json
+                        </button>
+                        <button type="button" class="btn btn-secondary" id="clearLocalArticlesBtn">
+                            <i class="fas fa-trash"></i> Vider la copie de ce navigateur
+                        </button>
+                    </details>
                 </div>
             </div>
         </div>
@@ -196,11 +236,19 @@
     <!-- Panneau d'Administration des Projets -->
     <div id="adminProjectPanel" class="admin-panel admin-panel--page" >
         <div class="admin-content">
-            <div class="admin-header">
-                <h2><i class="fas fa-cog"></i> Administration des Projets</h2>
-                <button class="admin-close" id="closeAdminProjectBtn">
-                    <i class="fas fa-times"></i>
-                </button>
+            <div class="admin-header admin-header--list">
+                <div>
+                    <h2>Projets</h2>
+                    <p>Ce que tu construis et ce à quoi tu contribues.</p>
+                </div>
+                <div class="admin-header-tools">
+                        <button type="button" class="btn btn-primary" data-admin-new="projects"><i class="fas fa-plus" aria-hidden="true"></i> Nouveau projet</button>
+                </div>
+            </div>
+            <div class="admin-header admin-header--edit">
+                <button type="button" class="admin-back" data-admin-back="projects"><i class="fas fa-arrow-left" aria-hidden="true"></i> Projets</button>
+                <h2 data-editor-title>Nouveau projet</h2>
+                <button type="button" class="admin-restart" data-admin-restart="projects" hidden>Repartir de zéro</button>
             </div>
             <div class="admin-body">
                 <form id="addProjectForm">
@@ -241,31 +289,31 @@
                     <div class="form-group project-image-field">
                         <label for="projectImageFile">Image du projet (optionnel)</label>
                         <input type="file" id="projectImageFile" accept="image/*">
-                        <small id="projectImageStatus" class="project-image-status">Importez une image depuis votre appareil ou indiquez une URL ci-dessous.</small>
+                        <small id="projectImageStatus" class="project-image-status">Importe une image ou colle son adresse ci-dessous.</small>
                         <div class="project-image-preview-wrap" id="projectImagePreviewWrap" hidden>
                             <img id="projectImagePreview" alt="" class="project-image-preview">
                         </div>
                         <label for="projectImageUrl" class="project-image-url-label">Ou URL / chemin relatif</label>
                         <input type="text" id="projectImageUrl" name="image" placeholder="assets/images/projects/mon-projet.png ou https://...">
                     </div>
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="projectTechnologies">Technologies (séparées par des virgules)</label>
                         <input type="text" id="projectTechnologies" name="technologies" placeholder="React, Node.js, TypeScript...">
                     </div>
                     <div class="form-group">
                         <label for="projectGithub">Lien GitHub (optionnel)</label>
-                        <input type="url" id="projectGithub" name="github" placeholder="https://github.com/...">
+                        <div class="admin-with-btn"><input type="url" id="projectGithub" name="github" placeholder="https://github.com/..."><button type="button" class="btn btn-secondary" id="projectGithubFill">Remplir depuis GitHub</button></div>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="projectDemo">Lien démo (optionnel)</label>
                         <input type="url" id="projectDemo" name="demo" placeholder="https://...">
                     </div>
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="projectAbout">Lien page « À propos » / présentation (optionnel)</label>
                         <input type="url" id="projectAbout" name="about" placeholder="https://.../about#...">
                     </div>
                     <div class="form-group">
-                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                        <label class="admin-switch">
                             <input type="checkbox" id="projectCardano" name="cardano">
                             Projet Cardano / Blockchain
                         </label>
@@ -274,17 +322,26 @@
                         <button type="submit" class="btn btn-primary" id="projectSubmitBtn">
                             <i class="fas fa-plus"></i> Ajouter le projet
                         </button>
+                    </div>
+                </form>
+                <aside class="admin-aside" aria-label="Avant de publier">
+                    <div class="admin-check" data-check="projects"></div>
+                </aside>
+                <div class="admin-articles-list admin-projects-list" id="adminProjectsList">
+                    <div class="admin-list-tools">
+                        <label class="admin-filter"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="search" data-admin-filter="projects" placeholder="Filtrer" aria-label="Filtrer la liste"></label>
+                        <label class="admin-only-todo"><input type="checkbox" data-admin-todo="projects"> À compléter seulement</label>
+                    </div>
+                    <div id="localProjectsList" class="admin-list" data-list="projects"></div>
+                    <details class="admin-more">
+                        <summary>Autres actions</summary>
                         <button type="button" class="btn btn-secondary" id="exportProjectsBtn">
                             <i class="fas fa-download"></i> Exporter projects.json
                         </button>
                         <button type="button" class="btn btn-secondary" id="clearLocalProjectsBtn">
-                            <i class="fas fa-trash"></i> Effacer les projets locaux
+                            <i class="fas fa-trash"></i> Vider la copie de ce navigateur
                         </button>
-                    </div>
-                </form>
-                <div class="admin-articles-list admin-projects-list" id="adminProjectsList">
-                    <h3>Projets enregistrés</h3>
-                    <div id="localProjectsList"></div>
+                    </details>
                 </div>
             </div>
         </div>
@@ -293,19 +350,27 @@
     <!-- Panneau d'Administration des Expériences -->
     <div id="adminExperiencePanel" class="admin-panel admin-panel--page" >
         <div class="admin-content">
-            <div class="admin-header">
-                <h2><i class="fas fa-cog"></i> Administration des Expériences</h2>
-                <button class="admin-close" id="closeAdminExperienceBtn">
-                    <i class="fas fa-times"></i>
-                </button>
+            <div class="admin-header admin-header--list">
+                <div>
+                    <h2>Expériences</h2>
+                    <p>Tes rôles, du plus récent au plus ancien.</p>
+                </div>
+                <div class="admin-header-tools">
+                        <button type="button" class="btn btn-primary" data-admin-new="experiences"><i class="fas fa-plus" aria-hidden="true"></i> Nouvelle expérience</button>
+                </div>
+            </div>
+            <div class="admin-header admin-header--edit">
+                <button type="button" class="admin-back" data-admin-back="experiences"><i class="fas fa-arrow-left" aria-hidden="true"></i> Expériences</button>
+                <h2 data-editor-title>Nouvelle expérience</h2>
+                <button type="button" class="admin-restart" data-admin-restart="experiences" hidden>Repartir de zéro</button>
             </div>
             <div class="admin-body">
                 <form id="addExperienceForm">
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="experienceTitle">Intitulé du poste / rôle *</label>
                         <input type="text" id="experienceTitle" name="title" required placeholder="ex. Milestone Reviewer">
                     </div>
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="experienceOrganization">Organisation / Projet (optionnel)</label>
                         <input type="text" id="experienceOrganization" name="organization" placeholder="ex. Project Catalyst, Cardano">
                     </div>
@@ -335,11 +400,11 @@
                         </div>
                         <textarea id="experienceDescription" name="description" rows="6" required placeholder="Une ligne vide = paragraphe. **gras** *italique* __souligné__. Ligne commençant par - = puce."></textarea>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="experiencePeriod">Période (optionnel)</label>
                         <input type="text" id="experiencePeriod" name="period" placeholder="ex. 2024 - Présent">
                     </div>
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="experienceLink">Lien (optionnel)</label>
                         <input type="url" id="experienceLink" name="link" placeholder="https://...">
                     </div>
@@ -347,17 +412,26 @@
                         <button type="submit" class="btn btn-primary" id="experienceSubmitBtn">
                             <i class="fas fa-plus"></i> Ajouter l'expérience
                         </button>
+                    </div>
+                </form>
+                <aside class="admin-aside" aria-label="Avant de publier">
+                    <div class="admin-check" data-check="experiences"></div>
+                </aside>
+                <div class="admin-articles-list" id="adminExperiencesList">
+                    <div class="admin-list-tools">
+                        <label class="admin-filter"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="search" data-admin-filter="experiences" placeholder="Filtrer" aria-label="Filtrer la liste"></label>
+                        <label class="admin-only-todo"><input type="checkbox" data-admin-todo="experiences"> À compléter seulement</label>
+                    </div>
+                    <div id="localExperiencesList" class="admin-list" data-list="experiences"></div>
+                    <details class="admin-more">
+                        <summary>Autres actions</summary>
                         <button type="button" class="btn btn-secondary" id="exportExperiencesBtn">
                             <i class="fas fa-download"></i> Exporter experiences.json
                         </button>
                         <button type="button" class="btn btn-secondary" id="clearLocalExperiencesBtn">
-                            <i class="fas fa-trash"></i> Effacer les expériences locales
+                            <i class="fas fa-trash"></i> Vider la copie de ce navigateur
                         </button>
-                    </div>
-                </form>
-                <div class="admin-articles-list" id="adminExperiencesList">
-                    <h3>Expériences enregistrées</h3>
-                    <div id="localExperiencesList"></div>
+                    </details>
                 </div>
             </div>
         </div>
@@ -366,15 +440,23 @@
     <!-- Panneau d'Administration des Compétences -->
     <div id="adminSkillsPanel" class="admin-panel admin-panel--page" >
         <div class="admin-content">
-            <div class="admin-header">
-                <h2><i class="fas fa-cog"></i> Administration des Compétences</h2>
-                <button class="admin-close" id="closeAdminSkillsBtn">
-                    <i class="fas fa-times"></i>
-                </button>
+            <div class="admin-header admin-header--list">
+                <div>
+                    <h2>Compétences</h2>
+                    <p>Les outils affichés dans la mosaïque.</p>
+                </div>
+                <div class="admin-header-tools">
+                        <button type="button" class="btn btn-primary" data-admin-new="skills"><i class="fas fa-plus" aria-hidden="true"></i> Nouvelle compétence</button>
+                </div>
+            </div>
+            <div class="admin-header admin-header--edit">
+                <button type="button" class="admin-back" data-admin-back="skills"><i class="fas fa-arrow-left" aria-hidden="true"></i> Compétences</button>
+                <h2 data-editor-title>Nouvelle compétence</h2>
+                <button type="button" class="admin-restart" data-admin-restart="skills" hidden>Repartir de zéro</button>
             </div>
             <div class="admin-body">
                 <form id="addSkillForm">
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="skillCategory">Catégorie *</label>
                         <select id="skillCategory" required>
                             <option value="frontend">Frontend</option>
@@ -384,15 +466,15 @@
                             <option value="certifications">Certifications</option>
                         </select>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="skillName">Nom de la compétence *</label>
                         <input type="text" id="skillName" required placeholder="ex. React">
                     </div>
-                    <div class="form-group">
-                        <label for="skillIcon">Classe d'icône Font Awesome *</label>
-                        <input type="text" id="skillIcon" required placeholder="ex. fab fa-react">
+                    <div class="form-group half">
+                        <label for="skillIcon">Icône de secours (Font Awesome, optionnel)</label>
+                        <input type="text" id="skillIcon" placeholder="ex. fab fa-react">
                     </div>
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="skillLevel">Niveau (0-100) *</label>
                         <input type="number" id="skillLevel" min="0" max="100" required>
                     </div>
@@ -401,7 +483,7 @@
                         <input type="url" id="skillLink" placeholder="https://...">
                     </div>
                     <div class="form-group">
-                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                        <label class="admin-switch">
                             <input type="checkbox" id="skillCertification">
                             Marquer comme certification
                         </label>
@@ -410,17 +492,26 @@
                         <button type="submit" class="btn btn-primary" id="skillSubmitBtn">
                             <i class="fas fa-plus"></i> Ajouter la compétence
                         </button>
+                    </div>
+                </form>
+                <aside class="admin-aside" aria-label="Avant de publier">
+                    <div class="admin-check" data-check="skills"></div>
+                </aside>
+                <div class="admin-articles-list" id="adminSkillsList">
+                    <div class="admin-list-tools">
+                        <label class="admin-filter"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="search" data-admin-filter="skills" placeholder="Filtrer" aria-label="Filtrer la liste"></label>
+                        <label class="admin-only-todo"><input type="checkbox" data-admin-todo="skills"> À compléter seulement</label>
+                    </div>
+                    <div id="localSkillsList" class="admin-list" data-list="skills"></div>
+                    <details class="admin-more">
+                        <summary>Autres actions</summary>
                         <button type="button" class="btn btn-secondary" id="exportSkillsBtn">
                             <i class="fas fa-download"></i> Exporter skills.json
                         </button>
                         <button type="button" class="btn btn-secondary" id="clearLocalSkillsBtn">
-                            <i class="fas fa-trash"></i> Effacer les compétences locales
+                            <i class="fas fa-trash"></i> Supprimer toutes les compétences
                         </button>
-                    </div>
-                </form>
-                <div class="admin-articles-list" id="adminSkillsList">
-                    <h3>Compétences éditables</h3>
-                    <div id="localSkillsList"></div>
+                    </details>
                 </div>
             </div>
         </div>
@@ -428,15 +519,23 @@
 
     <div id="adminImpactPanel" class="admin-panel admin-panel--page">
         <div class="admin-content">
-            <div class="admin-header">
-                <h2><i class="fas fa-chart-line"></i> Impact & Contributions</h2>
-                <button class="admin-close" id="closeAdminImpactBtn" type="button">
-                    <i class="fas fa-times"></i>
-                </button>
+            <div class="admin-header admin-header--list">
+                <div>
+                    <h2>Impact</h2>
+                    <p>Les chiffres mis en avant sur le site.</p>
+                </div>
+                <div class="admin-header-tools">
+                        <button type="button" class="btn btn-primary" data-admin-new="impact"><i class="fas fa-plus" aria-hidden="true"></i> Nouvelle métrique</button>
+                </div>
+            </div>
+            <div class="admin-header admin-header--edit">
+                <button type="button" class="admin-back" data-admin-back="impact"><i class="fas fa-arrow-left" aria-hidden="true"></i> Impact</button>
+                <h2 data-editor-title>Nouvelle métrique</h2>
+                <button type="button" class="admin-restart" data-admin-restart="impact" hidden>Repartir de zéro</button>
             </div>
             <div class="admin-body">
                 <form id="addImpactForm">
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="impactValue">Valeur *</label>
                         <input type="text" id="impactValue" required placeholder="ex. 150+">
                     </div>
@@ -444,18 +543,18 @@
                         <label for="impactLabel">Description *</label>
                         <input type="text" id="impactLabel" required placeholder="ex. People onboarded into the Cardano ecosystem">
                     </div>
-                    <div class="form-group">
+                    <div class="form-group half">
                         <label for="impactDisplayOrder">Ordre d'affichage</label>
                         <input type="number" id="impactDisplayOrder" min="0" step="1" placeholder="1">
                     </div>
                     <div class="form-group">
-                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                        <label class="admin-switch">
                             <input type="checkbox" id="impactIsVisible" checked>
                             Visible sur le portfolio public
                         </label>
                     </div>
                     <div class="form-group">
-                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                        <label class="admin-switch">
                             <input type="checkbox" id="impactIsFeatured">
                             Mise en avant (métrique principale)
                         </label>
@@ -464,14 +563,23 @@
                         <button type="submit" class="btn btn-primary" id="impactSubmitBtn">
                             <i class="fas fa-plus"></i> Ajouter la métrique
                         </button>
+                    </div>
+                </form>
+                <aside class="admin-aside" aria-label="Avant de publier">
+                    <div class="admin-check" data-check="impact"></div>
+                </aside>
+                <div class="admin-articles-list" id="adminImpactList">
+                    <div class="admin-list-tools">
+                        <label class="admin-filter"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="search" data-admin-filter="impact" placeholder="Filtrer" aria-label="Filtrer la liste"></label>
+                        <label class="admin-only-todo"><input type="checkbox" data-admin-todo="impact"> À compléter seulement</label>
+                    </div>
+                    <div id="localImpactList" class="admin-list" data-list="impact"></div>
+                    <details class="admin-more">
+                        <summary>Autres actions</summary>
                         <button type="button" class="btn btn-secondary" id="exportImpactBtn">
                             <i class="fas fa-download"></i> Exporter impact.json
                         </button>
-                    </div>
-                </form>
-                <div class="admin-articles-list" id="adminImpactList">
-                    <h3>Métriques enregistrées</h3>
-                    <div id="localImpactList"></div>
+                    </details>
                 </div>
             </div>
         </div>
@@ -496,6 +604,25 @@
     </div>
 
     
+    <dialog class="admin-dialog admin-palette" id="adminPalette" aria-label="Recherche et actions">
+        <div class="admin-palette-input"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="text" id="adminPaletteInput" placeholder="Un article, un projet, une action…" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="adminPaletteList" aria-label="Chercher"></div>
+        <ul id="adminPaletteList" role="listbox"></ul>
+    </dialog>
+
+    <dialog class="admin-dialog admin-import" id="adminImport" aria-labelledby="adminImportTitle">
+        <header>
+            <h2 id="adminImportTitle">Coller des articles</h2>
+            <button type="button" class="admin-icon-btn" data-import-close aria-label="Fermer"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        </header>
+        <p>Colle une liste de liens (un par ligne, avec ou sans titre et date), ou le texte complet d’un seul article. Les titres, dates et catégories sont proposés, tu corriges avant d’ajouter.</p>
+        <textarea id="adminImportText" rows="6" aria-label="Liens ou texte à analyser" placeholder="Mon titre | 12 mars 2026 | https://…&#10;https://forum.cardano.org/t/…"></textarea>
+        <div id="adminImportResult"></div>
+        <footer id="adminImportActions" hidden>
+            <span id="adminImportStatus" aria-live="polite"></span>
+            <button type="button" class="btn btn-primary" id="adminImportSave"></button>
+        </footer>
+    </dialog>
+
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
@@ -504,6 +631,7 @@
     <script src="js/article-slugs.js"></script>
     <script src="js/markdown-portfolio.js"></script>
     <script src="script.js"></script>
+    <script src="js/admin-studio.js"></script>
     <script src="js/admin-page.js"></script>
 </body>
 </html>

@@ -108,8 +108,9 @@ function finishAdminOverlaySubmit(panel, sectionId) {
  * @param {string} message - Message à afficher
  * @param {string} type - 'success' | 'info'
  * @param {number} duration - Durée en ms avant disparition (défaut: 4000)
+ * @param {{label: string, onClick: Function}} [action] - Bouton facultatif (ex. Annuler)
  */
-function showToast(message, type = 'success', duration = 2500) {
+function showToast(message, type = 'success', duration = 2500, action) {
     const container = document.getElementById('toastContainer');
     if (!container) return;
     const toast = document.createElement('div');
@@ -118,8 +119,17 @@ function showToast(message, type = 'success', duration = 2500) {
     const icon = type === 'success' ? 'fa-check-circle' : 'fa-info-circle';
     toast.innerHTML = `
         <i class="fas ${icon} toast-icon" aria-hidden="true"></i>
-        <span class="toast-message">${message}</span>
+        <span class="toast-message"></span>
     `;
+    toast.querySelector('.toast-message').textContent = message;
+    if (action) {
+        const actionBtn = document.createElement('button');
+        actionBtn.type = 'button';
+        actionBtn.className = 'toast-action';
+        actionBtn.textContent = action.label;
+        actionBtn.addEventListener('click', action.onClick);
+        toast.appendChild(actionBtn);
+    }
     container.appendChild(toast);
     const removeToast = () => {
         toast.classList.add('toast--out');
@@ -845,13 +855,13 @@ function refreshAdminSessionStatus(session) {
             : (window.__portfolioSupabaseSession && window.__portfolioSupabaseSession.user && window.__portfolioSupabaseSession.user.email
                 ? String(window.__portfolioSupabaseSession.user.email)
                 : 'Supabase');
-        el.textContent = 'Connecté : ' + email;
+        el.textContent = email;
         el.className = 'admin-session-status admin-session-status--ok';
     } else if (!isSupabaseConfigured()) {
         el.textContent = 'Supabase non configuré (supabase-config.js)';
         el.className = 'admin-session-status admin-session-status--warn';
     } else {
-        el.textContent = 'Supabase configuré — connectez-vous pour publier sur le site';
+        el.textContent = 'Connecte-toi pour publier';
         el.className = 'admin-session-status admin-session-status--warn';
     }
 }
@@ -1478,6 +1488,25 @@ function setCurrentExperiencesDataset(experiences) {
  * @returns {Promise<{ok:boolean, reason?:string}>}
  */
 async function notifySupabasePortfolioPersist(contentKey) {
+    if (!isAdminPage()) return pushPortfolioContent(contentKey);
+    // L'un après l'autre : une annulation ne peut pas être doublée par la suppression qu'elle annule.
+    adminPersistQueue = adminPersistQueue.then(async function () {
+        announceAdminPersist(contentKey, 'saving');
+        const res = await pushPortfolioContent(contentKey).catch(function (err) {
+            return { ok: false, reason: (err && err.message) || 'erreur' };
+        });
+        announceAdminPersist(contentKey, res && res.ok ? 'saved' : 'failed');
+        return res;
+    });
+    return adminPersistQueue;
+}
+let adminPersistQueue = Promise.resolve();
+
+function announceAdminPersist(contentKey, state) {
+    window.dispatchEvent(new CustomEvent('admin-persist', { detail: { key: contentKey, state: state } }));
+}
+
+async function pushPortfolioContent(contentKey) {
     function persistMsg(message, type, duration) {
         if (isAdminPage()) notifyUser(message, type, duration);
         else showToast(message, type, duration);
@@ -1492,8 +1521,14 @@ async function notifySupabasePortfolioPersist(contentKey) {
     }
     const sessionOk = await ensureAdminSessionForPersist();
     if (!sessionOk) {
-        persistMsg('Connectez-vous sur /admin (email + mot de passe Supabase) pour publier sur le site.', 'info', 6000);
+        persistMsg('Connecte-toi pour publier sur le site.', 'info', 6000);
         return { ok: false, reason: 'no_admin' };
+    }
+    // Le contenu en ligne n'a pas pu être lu : publier écraserait la base avec une copie peut-être ancienne.
+    if (isAdminPage() && typeof window.isAdminContentUnread === 'function' && window.isAdminContentUnread(contentKey)
+        && !confirm('Le contenu en ligne n’a pas pu être lu au chargement. Publier maintenant peut remplacer la version du site par une copie plus ancienne.\n\nPublier quand même ?')) {
+        persistMsg('Non publié. Rechargez la page, puis recommencez.', 'info', 7000);
+        return { ok: false, reason: 'unread' };
     }
     try {
         const body = await getPortfolioBodyForPersist(contentKey);
@@ -1510,13 +1545,14 @@ async function notifySupabasePortfolioPersist(contentKey) {
             if (typeof window.invalidatePortfolioBodyCache === 'function') {
                 window.invalidatePortfolioBodyCache(contentKey);
             }
-            persistMsg('Synchronisé sur Supabase.', 'success', 4000);
+            // Sur /admin, le voyant en haut de page l'indique déjà
+            if (!isAdminPage()) showToast('Publié sur le site.', 'success', 3000);
         } else if (res.reason === 'no_session') {
-            persistMsg('Session Supabase expirée. Reconnectez-vous sur /admin.', 'info', 6000);
+            persistMsg('Session expirée. Reconnecte-toi pour publier.', 'info', 6000);
         } else if (res.reason === 'no_client') {
             persistMsg('Supabase non configuré. Remplissez supabase-config.js.', 'info', 6000);
         } else {
-            persistMsg('Supabase : ' + res.reason, 'info', 6000);
+            persistMsg('Non publié : ' + res.reason, 'info', 6000);
         }
         return res;
     } catch (err) {
@@ -2266,7 +2302,7 @@ function resetProjectImageFormState() {
     if (fileInput) fileInput.value = '';
     if (urlEl) urlEl.value = '';
     if (statusEl) {
-        statusEl.textContent = 'Importez une image depuis votre appareil ou indiquez une URL ci-dessous.';
+        statusEl.textContent = 'Importe une image ou colle son adresse ci-dessous.';
     }
     setProjectImagePreview('');
 }
@@ -2322,7 +2358,7 @@ function loadProjectImageIntoForm(imageValue) {
     if (fileInput) fileInput.value = '';
     if (!img) {
         if (urlEl) urlEl.value = '';
-        setProjectImagePreview('', 'Importez une image depuis votre appareil ou indiquez une URL ci-dessous.');
+        setProjectImagePreview('', 'Importe une image ou colle son adresse ci-dessous.');
         return;
     }
     if (img.indexOf('data:image/') === 0) {
@@ -3526,7 +3562,7 @@ async function sendNewsletterForNewArticle(article) {
 
     let shareUrl = typeof getArticleShareUrl === 'function' ? getArticleShareUrl(article) : '';
     if (shareUrl && shareUrl.charAt(0) === '?') {
-        shareUrl = window.location.origin + window.location.pathname + shareUrl;
+        shareUrl = window.location.origin + (isAdminPage() ? '/' : window.location.pathname) + shareUrl;
     } else if (shareUrl && !/^https?:\/\//i.test(shareUrl)) {
         shareUrl = window.location.origin + (shareUrl.charAt(0) === '/' ? '' : '/') + shareUrl;
     }
@@ -4106,6 +4142,7 @@ async function loadSkills() {
         currentSkillsData = cloneSkillsData(skillsData);
 
         renderSkillsCategoriesGrid(currentSkillsData);
+        if (isAdminPage()) updateLocalSkillsList();
 
         if (activeSkillsCategory && SKILL_CATEGORIES.includes(activeSkillsCategory)) {
             renderSkillsCategoryPanel(activeSkillsCategory, currentSkillsData);
@@ -4586,7 +4623,7 @@ function initArticleAdmin() {
                 const imgFile = document.getElementById('articleImageFile');
                 const imgStatus = document.getElementById('articleImageStatus');
                 if (imgFile) imgFile.value = '';
-                if (imgStatus) imgStatus.textContent = 'Choisissez un fichier image de couverture (optionnel).';
+                if (imgStatus) imgStatus.textContent = 'Choisis une image de couverture (optionnel).';
                 const articleDateEl = document.getElementById('articleDate');
                 if (articleDateEl) articleDateEl.value = new Date().toISOString().split('T')[0];
                 if (typeDirect) typeDirect.checked = true;
@@ -4639,10 +4676,11 @@ function initArticleAdmin() {
         addArticleForm.addEventListener('submit', async function(e) {
             e.preventDefault();
             const submitBtn = document.getElementById('articleSubmitBtn');
+            if (submitBtn) submitBtn.disabled = true;
             try {
             const title = String(document.getElementById('articleTitle').value || '').trim();
             if (!title) {
-                notifyUser('Ajoutez un titre d’article.', 'info', 5000);
+                notifyUser('Ajoute un titre.', 'info', 5000);
                 return;
             }
             const author = document.getElementById('articleAuthor').value.trim();
@@ -4665,13 +4703,13 @@ function initArticleAdmin() {
             const directContent = articleType === 'direct' ? content : null;
             const externalLink = articleType === 'external' ? link : null;
             if (articleType === 'direct' && !author) {
-                notifyUser('Ajoutez le nom de l’auteur pour un article direct.', 'info', 5000);
+                notifyUser('Ajoute le nom de l’auteur pour un article direct.', 'info', 5000);
                 return;
             }
             if ((articleType === 'direct' && !directContent) || (articleType === 'external' && !externalLink)) {
                 notifyUser(articleType === 'direct'
-                    ? 'Ajoutez le contenu complet de l’article.'
-                    : 'Ajoutez le lien externe de l’article.', 'info', 5000);
+                    ? 'Ajoute le texte de l’article.'
+                    : 'Ajoute le lien de l’article.', 'info', 5000);
                 return;
             }
             const publishedAt = new Date().toISOString().split('T')[0];
@@ -4681,6 +4719,8 @@ function initArticleAdmin() {
             const isNewArticleSubmit = !editingKey;
             const featuredCheckbox = document.getElementById('articleIsFeatured');
             const wantsFeatured = !!(featuredCheckbox && featuredCheckbox.checked);
+            const notifyCheckbox = document.getElementById('articleNotify');
+            const notifySubscribers = !notifyCheckbox || notifyCheckbox.checked;
             const oldArticle = editingKey
                 ? (currentArticlesData.find(function (a) { return getArticleDedupKey(a) === editingKey; }) || {})
                 : {};
@@ -4745,7 +4785,6 @@ function initArticleAdmin() {
             const localSave = commitArticlesDataset(next);
             refreshArticleEditorPreview();
             const isNewArticle = isNewArticleSubmit;
-            notifyUser(isNewArticle ? 'Article enregistré dans l’admin.' : 'Modifications enregistrées.', 'success', 5000);
             if (localSave && localSave.stripped) {
                 notifyUser('Cache local allégé (images lourdes). L’article reste en mémoire et sera synchronisé sur Supabase.', 'info', 6000);
             } else if (localSave && !localSave.ok && localSave.reason === 'quota_exceeded') {
@@ -4753,13 +4792,14 @@ function initArticleAdmin() {
             }
             updateLocalArticlesList();
             const persistRes = await notifySupabasePortfolioPersist('articles');
+            if (persistRes && persistRes.ok) showToast(isNewArticle ? 'Article publié.' : 'Article mis à jour.', 'success', 4000);
             refreshArticlesUiFromCurrentData();
             if (persistRes && !persistRes.ok && isAdminPage() && isSupabaseConfigured()) {
                 if (persistRes.reason === 'no_admin' || persistRes.reason === 'no_session') {
-                    notifyUser('Article visible dans l’admin. Reconnectez-vous à Supabase pour le publier sur le site public.', 'info', 7000);
+                    notifyUser('Article gardé ici. Reconnecte-toi pour le publier sur le site.', 'info', 7000);
                 }
             }
-            if (isNewArticle) {
+            if (isNewArticle && notifySubscribers && persistRes && persistRes.ok) {
                 const notifyRes = await sendNewsletterForNewArticle(article);
                 if (notifyRes && notifyRes.ok) {
                     const sent = Number(notifyRes.sent) || 0;
@@ -4783,19 +4823,8 @@ function initArticleAdmin() {
                 }
             }
             updateLocalArticlesList();
-            if (isAdminPage()) {
-                setupArticleCategorySelect('');
-                const articleDateEl = document.getElementById('articleDate');
-                if (articleDateEl) articleDateEl.value = new Date().toISOString().split('T')[0];
-                if (typeDirect) typeDirect.checked = true;
-                toggleArticleAdminMode();
-                const submitBtnReset = document.getElementById('articleSubmitBtn');
-                if (submitBtnReset) submitBtnReset.innerHTML = '<i class="fas fa-plus"></i> Ajouter l\'article';
-                refreshArticleEditorPreview();
-                addArticleForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } else {
-                finishAdminOverlaySubmit(adminPanel, 'articles');
-            }
+            // Sur /admin, l'éditeur s'est déjà fermé et remis à zéro
+            finishAdminOverlaySubmit(adminPanel, 'articles');
             } catch (err) {
                 console.error('Erreur ajout article:', err);
                 notifyUser('Erreur lors de l’enregistrement : ' + ((err && err.message) ? err.message : 'inconnue'), 'info', 7000);
@@ -4821,7 +4850,7 @@ function initArticleAdmin() {
     // Effacer les articles locaux
     if (clearBtn) {
         clearBtn.addEventListener('click', function() {
-            if (confirm('Êtes-vous sûr de vouloir effacer tous les articles ajoutés localement ?')) {
+            if (confirm('Vider la copie gardée dans ce navigateur ? Le site ne change pas.')) {
                 clearLocalArticles();
                 loadArticles();
                 updateLocalArticlesList();
@@ -4993,7 +5022,7 @@ function populateArticleAdminForm(article, options) {
     if (imgStatus) {
         imgStatus.textContent = article.image
             ? 'Image déjà enregistrée pour cet article.'
-            : 'Choisissez un fichier image de couverture (optionnel).';
+            : 'Choisis une image de couverture (optionnel).';
     }
 
     const typeExternalEl = document.getElementById('articleTypeExternal');
@@ -5049,6 +5078,58 @@ function resetArticleAdminForm() {
     refreshArticleEditorPreview();
 }
 
+/** Extrait lisible d'un texte Markdown, pour les listes de l'admin. */
+function adminExcerpt(text, max) {
+    const plain = String(text || '')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/[*_#>`]+/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    return plain.length > max ? plain.slice(0, max).replace(/\s+\S*$/, '') + '…' : plain;
+}
+
+/**
+ * Une ligne de liste de l'admin. `thumb` et `actions` sont du HTML, le reste du texte brut.
+ */
+function adminItemHtml(section, item, opts) {
+    const issues = typeof window.getAdminItemIssues === 'function' ? window.getAdminItemIssues(section, item) : [];
+    const badges = (opts.badges || []).map(function (badge) {
+        return '<span class="admin-badge">' + escapeHtml(badge) + '</span>';
+    }).concat(issues.map(function (issue) {
+        return '<span class="admin-badge admin-badge--todo">' + escapeHtml(issue) + '</span>';
+    })).join('');
+    return '<div class="admin-article-item' + (opts.className ? ' ' + opts.className : '') + '"' + (issues.length ? ' data-todo="1"' : '') + '>' +
+        '<div class="admin-item-thumb" aria-hidden="true">' + opts.thumb + '</div>' +
+        '<div class="admin-article-info">' +
+        '<strong>' + escapeHtml(opts.title || 'Sans titre') + '</strong>' +
+        (opts.text ? '<p>' + escapeHtml(opts.text) + '</p>' : '') +
+        (opts.meta ? '<small>' + escapeHtml(opts.meta) + '</small>' : '') +
+        (badges ? '<div class="admin-badges">' + badges + '</div>' : '') +
+        '</div>' +
+        '<div class="admin-item-actions">' + opts.actions + '</div></div>';
+}
+
+function adminThumb(image, icon) {
+    return image
+        ? '<img src="' + escapeAttr(image) + '" alt="" loading="lazy">'
+        : '<i class="' + escapeAttr(icon) + '"></i>';
+}
+
+function adminActionBtn(className, icon, label, attrs) {
+    return '<button type="button" class="' + className + '" title="' + escapeAttr(label) + '" aria-label="' + escapeAttr(label) + '" ' + attrs + '>' +
+        '<i class="fas ' + icon + '" aria-hidden="true"></i></button>';
+}
+
+function adminListReady(section) {
+    if (typeof window.onAdminListRendered === 'function') window.onAdminListRendered(section);
+}
+
+/** Après une suppression : propose de remettre l'élément, sans toucher à ce qui a changé entre-temps. */
+function offerAdminUndo(message, restore) {
+    showToast(message, 'info', 9000, { label: 'Annuler', onClick: restore });
+}
+
 /**
  * Met à jour la liste des articles locaux dans le panneau d'administration
  */
@@ -5059,53 +5140,37 @@ function updateLocalArticlesList() {
     const articles = currentArticlesData;
 
     if (articles.length === 0) {
-        localArticlesList.innerHTML = '<p style="color: var(--text-secondary);">Aucun article disponible.</p>';
+        localArticlesList.innerHTML = '<p class="admin-empty">Aucun article pour le moment.</p>';
+        adminListReady('articles');
         return;
     }
-
-    const formEl = document.getElementById('addArticleForm');
-    const editingKey = formEl && formEl.dataset ? (formEl.dataset.editingArticleKey || '') : '';
 
     const featuredSorted = getFeaturedArticlesSorted(articles);
     localArticlesList.innerHTML = articles.map((article, index) => {
         const articleKey = getArticleDedupKey(article);
-        const isEditing = editingKey && articleKey === editingKey;
         const featuredIndex = article.is_featured
-            ? featuredSorted.findIndex(function (item) {
-                return getArticleDedupKey(item) === articleKey;
-            })
+            ? featuredSorted.findIndex(function (item) { return getArticleDedupKey(item) === articleKey; })
             : -1;
-        const disableFeaturedUp = !article.is_featured || featuredIndex <= 0;
-        const disableFeaturedDown = !article.is_featured || featuredIndex < 0 || featuredIndex >= featuredSorted.length - 1;
-        return `
-        <div class="admin-article-item${isEditing ? ' admin-article-item--editing' : ''}">
-            <div class="admin-article-info">
-                <strong>${escapeHtml(article.title || 'Sans titre')}</strong>
-                <p>${article.author ? ('Par ' + escapeHtml(article.author)) : ''}${article.type === 'external' && article.description ? ' - ' + escapeHtml(article.description) : ''}</p>
-                <small>${escapeHtml(article.date || 'Date non spécifiée')}${article.category ? ' · ' + escapeHtml(article.category) : ''}${article.slug ? ' · ' + escapeHtml(article.slug) : ''}${article.is_featured ? ' · À la une #' + (article.display_order || '?') : ''}</small>
-            </div>
-            <div class="admin-item-actions admin-item-actions--wrap">
-                <button type="button" class="btn-edit btn-toggle-article-featured" data-index="${index}" title="Basculer à la une">
-                    <i class="fas fa-star"></i>
-                </button>
-                <button type="button" class="btn-edit btn-move-article-featured-up" data-index="${index}" title="Monter (à la une)"${disableFeaturedUp ? ' disabled' : ''}>
-                    <i class="fas fa-arrow-up"></i>
-                </button>
-                <button type="button" class="btn-edit btn-move-article-featured-down" data-index="${index}" title="Descendre (à la une)"${disableFeaturedDown ? ' disabled' : ''}>
-                    <i class="fas fa-arrow-down"></i>
-                </button>
-                <button type="button" class="btn-edit btn-edit-article" data-index="${index}" title="Modifier">
-                    <i class="fas fa-edit"></i>
-                </button>
-                <button type="button" class="btn-remove-article" data-index="${index}" title="Supprimer">
-                    <i class="fas fa-trash"></i>
-                </button>
-            </div>
-        </div>`;
+        const attrs = 'data-index="' + index + '"';
+        const publicUrl = article.type === 'external' ? article.link : getArticleShareUrl(article).replace(/^\?/, '/?');
+        return adminItemHtml('articles', article, {
+            title: article.title,
+            text: adminExcerpt(article.description || article.content, 130),
+            meta: [article.date ? formatDate(article.date) : 'Sans date', article.category].filter(Boolean).join(' · '),
+            thumb: adminThumb(article.image, 'fas fa-newspaper'),
+            badges: article.is_featured ? ['À la une ' + (featuredIndex + 1)] : [],
+            actions:
+                (publicUrl ? '<a class="btn-edit" href="' + escapeAttr(publicUrl) + '" target="_blank" rel="noopener" title="Ouvrir" aria-label="Ouvrir"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '') +
+                adminActionBtn('btn-edit btn-toggle-article-featured' + (article.is_featured ? ' is-on' : ''), 'fa-star', article.is_featured ? 'Retirer de la une' : 'Mettre à la une', attrs) +
+                (article.is_featured
+                    ? adminActionBtn('btn-edit btn-move-article-featured-up', 'fa-arrow-up', 'Monter à la une', attrs + (featuredIndex <= 0 ? ' disabled' : '')) +
+                      adminActionBtn('btn-edit btn-move-article-featured-down', 'fa-arrow-down', 'Descendre à la une', attrs + (featuredIndex >= featuredSorted.length - 1 ? ' disabled' : ''))
+                    : '') +
+                adminActionBtn('btn-edit btn-edit-article', 'fa-pen', 'Modifier', attrs) +
+                adminActionBtn('btn-remove-article', 'fa-trash', 'Supprimer', attrs)
+        });
     }).join('');
-    
-    const addArticleForm = document.getElementById('addArticleForm');
-    const articleSubmitBtn = document.getElementById('articleSubmitBtn');
+
     localArticlesList.querySelectorAll('.btn-toggle-article-featured').forEach(function (btn) {
         btn.addEventListener('click', async function () {
             const index = parseInt(btn.getAttribute('data-index'), 10);
@@ -5139,29 +5204,26 @@ function updateLocalArticlesList() {
     });
     localArticlesList.querySelectorAll('.btn-edit-article').forEach(btn => {
         btn.addEventListener('click', function() {
-            const index = parseInt(this.getAttribute('data-index'), 10);
-            const a = currentArticlesData[index];
-            if (!a) return;
-            populateArticleAdminForm(a, { index: index, scroll: true, toast: true });
-            updateLocalArticlesList();
+            openQuickEditArticle(parseInt(this.getAttribute('data-index'), 10));
         });
     });
     localArticlesList.querySelectorAll('.btn-remove-article').forEach(btn => {
         btn.addEventListener('click', async function() {
             const index = parseInt(this.getAttribute('data-index'), 10);
-            if (addArticleForm && addArticleForm.dataset.editingIndex === String(index)) {
-                addArticleForm.reset();
-                addArticleForm.dataset.editingIndex = '';
-                addArticleForm.dataset.editingArticleKey = '';
-                if (articleSubmitBtn) articleSubmitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter l\'article';
-            }
-            const next = currentArticlesData.filter(function (_, i) { return i !== index; });
-            commitArticlesDataset(next);
+            const removed = currentArticlesData[index];
+            if (!removed) return;
+            commitArticlesDataset(currentArticlesData.filter(function (_, i) { return i !== index; }));
+            updateLocalArticlesList();
+            offerAdminUndo('Article supprimé.', async function () {
+                commitArticlesDataset(currentArticlesData.concat(removed));
+                updateLocalArticlesList();
+                await notifySupabasePortfolioPersist('articles');
+            });
             await notifySupabasePortfolioPersist('articles');
             refreshArticlesUiFromCurrentData();
-            showToast('Article supprimé.', 'info');
         });
     });
+    adminListReady('articles');
 }
 
 // ============================================
@@ -5257,7 +5319,7 @@ function initProjectAdmin() {
     
     if (clearBtn) {
         clearBtn.addEventListener('click', function() {
-            if (confirm('Êtes-vous sûr de vouloir effacer tous les projets ajoutés localement ?')) {
+            if (confirm('Vider la copie gardée dans ce navigateur ? Le site ne change pas.')) {
                 clearLocalProjects();
                 loadProjects();
                 updateLocalProjectsList();
@@ -5277,65 +5339,51 @@ function updateLocalProjectsList() {
     const projects = currentProjectsData;
 
     if (projects.length === 0) {
-        localProjectsList.innerHTML = '<p style="color: var(--text-secondary);">Aucun projet disponible.</p>';
+        localProjectsList.innerHTML = '<p class="admin-empty">Aucun projet pour le moment.</p>';
+        adminListReady('projects');
         return;
     }
-    
-    localProjectsList.innerHTML = projects.map((project, index) => `
-        <div class="admin-article-item admin-project-item">
-            <div class="admin-article-info admin-project-info">
-                <strong>${escapeHtml(resolveProjectTitle(project))}</strong>
-                <p>${project.description}</p>
-                <small>${project.technologies && project.technologies.length ? project.technologies.join(', ') : 'Aucune technologie'}</small>
-            </div>
-            <div class="admin-item-actions">
-                <button type="button" class="btn-edit btn-edit-project" data-index="${index}" title="Modifier">
-                    <i class="fas fa-edit"></i>
-                </button>
-                <button type="button" class="btn-remove-article btn-remove-project" data-index="${index}" title="Supprimer">
-                    <i class="fas fa-trash"></i>
-                </button>
-            </div>
-        </div>
-    `).join('');
-    
-    const addProjectForm = document.getElementById('addProjectForm');
-    const projectSubmitBtn = document.getElementById('projectSubmitBtn');
+
+    localProjectsList.innerHTML = projects.map((project, index) => {
+        const attrs = 'data-index="' + index + '"';
+        return adminItemHtml('projects', project, {
+            className: 'admin-project-item',
+            title: resolveProjectTitle(project),
+            text: adminExcerpt(project.description, 130),
+            meta: (project.technologies || []).join(', '),
+            thumb: adminThumb(project.image, 'fas fa-folder-open'),
+            badges: project.cardano ? ['Cardano'] : [],
+            actions:
+                (project.demo ? '<a class="btn-edit" href="' + escapeAttr(project.demo) + '" target="_blank" rel="noopener" title="Ouvrir" aria-label="Ouvrir"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '') +
+                adminActionBtn('btn-edit btn-edit-project', 'fa-pen', 'Modifier', attrs) +
+                adminActionBtn('btn-remove-article btn-remove-project', 'fa-trash', 'Supprimer', attrs)
+        });
+    }).join('');
+
     localProjectsList.querySelectorAll('.btn-edit-project').forEach(btn => {
         btn.addEventListener('click', function() {
-            const index = parseInt(this.getAttribute('data-index'), 10);
-            const p = currentProjectsData[index];
-            if (!p) return;
-            document.getElementById('projectTitle').value = p.title || resolveProjectTitle(p) || '';
-            document.getElementById('projectDescription').value = p.description || '';
-            document.getElementById('projectContributions').value = p.contributions || '';
-            loadProjectImageIntoForm(p.image || '');
-            document.getElementById('projectTechnologies').value = (p.technologies && p.technologies.length) ? p.technologies.join(', ') : '';
-            document.getElementById('projectGithub').value = p.github || '';
-            document.getElementById('projectDemo').value = p.demo || '';
-            document.getElementById('projectAbout').value = p.about || '';
-            document.getElementById('projectCardano').checked = !!p.cardano;
-            addProjectForm.dataset.editingIndex = String(index);
-            if (projectSubmitBtn) projectSubmitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
+            openQuickEditProject(parseInt(this.getAttribute('data-index'), 10));
         });
     });
     localProjectsList.querySelectorAll('.btn-remove-project').forEach(btn => {
         btn.addEventListener('click', async function() {
             const index = parseInt(this.getAttribute('data-index'), 10);
-            if (addProjectForm && addProjectForm.dataset.editingIndex === String(index)) {
-                addProjectForm.reset();
-                addProjectForm.dataset.editingIndex = '';
-                if (projectSubmitBtn) projectSubmitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter le projet';
-            }
             const next = currentProjectsData.slice();
-            next.splice(index, 1);
+            const removed = next.splice(index, 1)[0];
+            if (!removed) return;
             setCurrentProjectsDataset(next);
-            await notifySupabasePortfolioPersist('projects');
-            loadProjects();
             updateLocalProjectsList();
-            showToast('Projet supprimé.', 'info');
+            offerAdminUndo('Projet supprimé.', async function () {
+                const restored = currentProjectsData.slice();
+                restored.splice(index, 0, removed);
+                setCurrentProjectsDataset(restored);
+                updateLocalProjectsList();
+                await notifySupabasePortfolioPersist('projects');
+            });
+            await notifySupabasePortfolioPersist('projects');
         });
     });
+    adminListReady('projects');
 }
 
 // ============================================
@@ -5414,7 +5462,7 @@ function initExperienceAdmin() {
     }
     if (clearBtn) {
         clearBtn.addEventListener('click', function() {
-            if (confirm('Effacer toutes les expériences ajoutées localement ?')) {
+            if (confirm('Vider la copie gardée dans ce navigateur ? Le site ne change pas.')) {
                 clearLocalExperiences();
                 loadExperiences();
                 updateLocalExperiencesList();
@@ -5429,59 +5477,47 @@ function updateLocalExperiencesList() {
     if (!list) return;
     const experiences = currentExperiencesData;
     if (experiences.length === 0) {
-        list.innerHTML = '<p style="color: var(--text-secondary);">Aucune expérience disponible.</p>';
+        list.innerHTML = '<p class="admin-empty">Aucune expérience pour le moment.</p>';
+        adminListReady('experiences');
         return;
     }
-    list.innerHTML = experiences.map((exp, i) => `
-        <div class="admin-article-item">
-            <div class="admin-article-info">
-                <strong>${exp.title}</strong>
-                <p>${exp.description}</p>
-                <small>${exp.organization || ''} ${exp.period ? ' · ' + exp.period : ''}</small>
-            </div>
-            <div class="admin-item-actions">
-                <button type="button" class="btn-edit btn-edit-experience" data-index="${i}" title="Modifier">
-                    <i class="fas fa-edit"></i>
-                </button>
-                <button type="button" class="btn-remove-article btn-remove-experience" data-index="${i}" title="Supprimer">
-                    <i class="fas fa-trash"></i>
-                </button>
-            </div>
-        </div>
-    `).join('');
-    const addExperienceForm = document.getElementById('addExperienceForm');
-    const experienceSubmitBtn = document.getElementById('experienceSubmitBtn');
+    list.innerHTML = experiences.map((exp, i) => {
+        const attrs = 'data-index="' + i + '"';
+        return adminItemHtml('experiences', exp, {
+            title: exp.title,
+            text: adminExcerpt(exp.description, 130),
+            meta: [exp.organization, exp.period].filter(Boolean).join(' · '),
+            thumb: adminThumb('', 'fas fa-briefcase'),
+            actions:
+                (exp.link ? '<a class="btn-edit" href="' + escapeAttr(exp.link) + '" target="_blank" rel="noopener" title="Ouvrir" aria-label="Ouvrir"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '') +
+                adminActionBtn('btn-edit btn-edit-experience', 'fa-pen', 'Modifier', attrs) +
+                adminActionBtn('btn-remove-article btn-remove-experience', 'fa-trash', 'Supprimer', attrs)
+        });
+    }).join('');
     list.querySelectorAll('.btn-edit-experience').forEach(btn => {
         btn.addEventListener('click', function() {
-            const index = parseInt(this.getAttribute('data-index'), 10);
-            const exp = currentExperiencesData[index];
-            if (!exp) return;
-            document.getElementById('experienceTitle').value = exp.title || '';
-            document.getElementById('experienceOrganization').value = exp.organization || '';
-            document.getElementById('experienceDescription').value = exp.description || '';
-            document.getElementById('experiencePeriod').value = exp.period || '';
-            document.getElementById('experienceLink').value = exp.link || '';
-            addExperienceForm.dataset.editingIndex = String(index);
-            if (experienceSubmitBtn) experienceSubmitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
+            openQuickEditExperience(parseInt(this.getAttribute('data-index'), 10));
         });
     });
     list.querySelectorAll('.btn-remove-experience').forEach(btn => {
         btn.addEventListener('click', async function() {
             const index = parseInt(this.getAttribute('data-index'), 10);
-            if (addExperienceForm && addExperienceForm.dataset.editingIndex === String(index)) {
-                addExperienceForm.reset();
-                addExperienceForm.dataset.editingIndex = '';
-                if (experienceSubmitBtn) experienceSubmitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter l\'expérience';
-            }
             const next = currentExperiencesData.slice();
-            next.splice(index, 1);
+            const removed = next.splice(index, 1)[0];
+            if (!removed) return;
             setCurrentExperiencesDataset(next);
-            await notifySupabasePortfolioPersist('experiences');
-            loadExperiences();
             updateLocalExperiencesList();
-            showToast('Expérience supprimée.', 'info');
+            offerAdminUndo('Expérience supprimée.', async function () {
+                const restored = currentExperiencesData.slice();
+                restored.splice(index, 0, removed);
+                setCurrentExperiencesDataset(restored);
+                updateLocalExperiencesList();
+                await notifySupabasePortfolioPersist('experiences');
+            });
+            await notifySupabasePortfolioPersist('experiences');
         });
     });
+    adminListReady('experiences');
 }
 
 function removeProjectAtIndex(index) {
@@ -5554,7 +5590,7 @@ function openQuickEditProject(index) {
     document.getElementById('projectCardano').checked = !!p.cardano;
     form.dataset.editingIndex = String(index);
     if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
-    if (typeof window.switchAdminTab === 'function') window.switchAdminTab('projects');
+    if (typeof window.openAdminEditor === 'function') window.openAdminEditor('projects');
     else if (adminPanel) adminPanel.style.display = 'flex';
     updateLocalProjectsList();
 }
@@ -5564,9 +5600,9 @@ function openQuickEditArticle(index) {
     const form = document.getElementById('addArticleForm');
     if (!adminPanel || !form || !currentArticlesData[index]) return;
     ensureArticlesEditableSnapshot();
-    if (typeof window.switchAdminTab === 'function') window.switchAdminTab('articles');
+    populateArticleAdminForm(currentArticlesData[index], { index: index, scroll: false, toast: false });
+    if (typeof window.openAdminEditor === 'function') window.openAdminEditor('articles');
     else adminPanel.style.display = 'flex';
-    populateArticleAdminForm(currentArticlesData[index], { index: index, scroll: true, toast: false });
     updateLocalArticlesList();
 }
 
@@ -5598,7 +5634,7 @@ function openQuickEditExperience(index) {
     document.getElementById('experienceLink').value = exp.link || '';
     form.dataset.editingIndex = String(index);
     if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
-    if (typeof window.switchAdminTab === 'function') window.switchAdminTab('experiences');
+    if (typeof window.openAdminEditor === 'function') window.openAdminEditor('experiences');
     else if (adminPanel) adminPanel.style.display = 'flex';
     updateLocalExperiencesList();
 }
@@ -5620,7 +5656,7 @@ function openQuickEditSkill(category, index) {
     form.dataset.editingCategory = category;
     form.dataset.editingIndex = String(index);
     if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
-    if (typeof window.switchAdminTab === 'function') window.switchAdminTab('skills');
+    if (typeof window.openAdminEditor === 'function') window.openAdminEditor('skills');
     else if (adminPanel) adminPanel.style.display = 'flex';
     updateLocalSkillsList();
 }
@@ -5670,13 +5706,13 @@ function initSkillsAdmin() {
             const category = document.getElementById('skillCategory').value;
             const skill = {
                 name: document.getElementById('skillName').value.trim(),
-                icon: document.getElementById('skillIcon').value.trim(),
+                icon: document.getElementById('skillIcon').value.trim() || 'fas fa-code',
                 level: Math.max(0, Math.min(100, Number(document.getElementById('skillLevel').value))),
                 link: document.getElementById('skillLink').value.trim() || null,
                 certification: !!document.getElementById('skillCertification').checked
             };
             if (!category || !skill.name || !skill.icon || !Number.isFinite(skill.level)) {
-                showToast('Veuillez renseigner les champs obligatoires.', 'info');
+                showToast('Remplis les champs obligatoires.', 'info');
                 return;
             }
 
@@ -5729,7 +5765,7 @@ function initSkillsAdmin() {
 
     if (clearBtn) {
         clearBtn.addEventListener('click', async function () {
-            if (confirm('Effacer toutes les compétences ?')) {
+            if (confirm('Supprimer toutes les compétences du site ? Télécharge d’abord une sauvegarde depuis l’accueil.')) {
                 clearLocalSkills();
                 currentSkillsData = createEmptySkillsData();
                 await notifySupabasePortfolioPersist('skills');
@@ -5752,49 +5788,38 @@ function updateLocalSkillsList() {
         });
     });
     if (rows.length === 0) {
-        list.innerHTML = '<p style="color: var(--text-secondary);">Aucune compétence disponible.</p>';
+        list.innerHTML = '<p class="admin-empty">Aucune compétence pour le moment.</p>';
+        adminListReady('skills');
         return;
     }
 
-    list.innerHTML = rows.map(function (row) {
-        const s = row.skill;
-        return `
-        <div class="admin-article-item">
-            <div class="admin-article-info">
-                <strong>${s.name}</strong>
-                <p>Catégorie: ${row.cat} · Niveau: ${s.level}%</p>
-                <small>${s.icon}${s.link ? ' · ' + s.link : ''}${s.certification ? ' · certification' : ''}</small>
-            </div>
-            <div class="admin-item-actions">
-                <button type="button" class="btn-edit btn-edit-skill" data-category="${row.cat}" data-index="${row.index}" title="Modifier">
-                    <i class="fas fa-edit"></i>
-                </button>
-                <button type="button" class="btn-remove-article btn-remove-skill" data-category="${row.cat}" data-index="${row.index}" title="Supprimer">
-                    <i class="fas fa-trash"></i>
-                </button>
-            </div>
-        </div>`;
+    const categoryLabels = { frontend: 'Frontend', backend: 'Backend', blockchain: 'Blockchain et Cardano', tools: 'Outils', certifications: 'Certifications' };
+    list.innerHTML = SKILL_CATEGORIES.map(function (cat) {
+        const inCat = rows.filter(function (row) { return row.cat === cat; });
+        if (!inCat.length) return '';
+        return '<section class="admin-skill-group"><h3>' + categoryLabels[cat] + '</h3><div class="admin-skill-grid">' + inCat.map(function (row) {
+            const s = row.skill;
+            const logo = SKILL_LOGOS[String(s.name || '').trim().toLowerCase()];
+            const hidden = HIDDEN_SKILLS.includes(String(s.name || '').trim().toLowerCase());
+            const attrs = 'data-category="' + row.cat + '" data-index="' + row.index + '"';
+            return adminItemHtml('skills', s, {
+                className: 'admin-skill-item',
+                title: s.name,
+                meta: 'Niveau ' + (Number(s.level) || 0) + ' %',
+                thumb: logo && logo.indexOf(' ') < 0
+                    ? '<img src="assets/images/skills/' + logo + '" alt="">'
+                    : '<b>' + escapeHtml(String(s.name || '?').charAt(0).toUpperCase()) + '</b>',
+                badges: hidden ? ['Masquée du site'] : [],
+                actions:
+                    adminActionBtn('btn-edit btn-edit-skill', 'fa-pen', 'Modifier', attrs) +
+                    adminActionBtn('btn-remove-article btn-remove-skill', 'fa-trash', 'Supprimer', attrs)
+            });
+        }).join('') + '</div></section>';
     }).join('');
-
-    const form = document.getElementById('addSkillForm');
-    const submitBtn = document.getElementById('skillSubmitBtn');
 
     list.querySelectorAll('.btn-edit-skill').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            const category = this.getAttribute('data-category');
-            const index = parseInt(this.getAttribute('data-index'), 10);
-            const all = cloneSkillsData(currentSkillsData);
-            const skill = all[category] && all[category][index];
-            if (!skill || !form) return;
-            document.getElementById('skillCategory').value = category;
-            document.getElementById('skillName').value = skill.name || '';
-            document.getElementById('skillIcon').value = skill.icon || '';
-            document.getElementById('skillLevel').value = Number.isFinite(Number(skill.level)) ? Number(skill.level) : 0;
-            document.getElementById('skillLink').value = skill.link || '';
-            document.getElementById('skillCertification').checked = !!skill.certification;
-            form.dataset.editingCategory = category;
-            form.dataset.editingIndex = String(index);
-            if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
+            openQuickEditSkill(this.getAttribute('data-category'), parseInt(this.getAttribute('data-index'), 10));
         });
     });
 
@@ -5802,23 +5827,25 @@ function updateLocalSkillsList() {
         btn.addEventListener('click', async function () {
             const category = this.getAttribute('data-category');
             const index = parseInt(this.getAttribute('data-index'), 10);
-            const all = cloneSkillsData(currentSkillsData);
             if (!SKILL_CATEGORIES.includes(category) || !Number.isFinite(index)) return;
-            all[category].splice(index, 1);
-            setLocalSkills(all);
-            currentSkillsData = cloneSkillsData(all);
-            if (form && form.dataset.editingCategory === category && form.dataset.editingIndex === String(index)) {
-                form.reset();
-                form.dataset.editingCategory = '';
-                form.dataset.editingIndex = '';
-                if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter la compétence';
-            }
+            const commit = function (change) {
+                const all = cloneSkillsData(currentSkillsData);
+                change(all[category]);
+                setLocalSkills(all);
+                currentSkillsData = cloneSkillsData(all);
+                updateLocalSkillsList();
+            };
+            let removed = null;
+            commit(function (items) { removed = items.splice(index, 1)[0]; });
+            if (!removed) return;
+            offerAdminUndo('Compétence supprimée.', async function () {
+                commit(function (items) { items.splice(index, 0, removed); });
+                await notifySupabasePortfolioPersist('skills');
+            });
             await notifySupabasePortfolioPersist('skills');
-            loadSkills();
-            updateLocalSkillsList();
-            showToast('Compétence supprimée.', 'info');
         });
     });
+    adminListReady('skills');
 }
 
 // ============================================
@@ -5961,6 +5988,7 @@ async function loadImpact() {
         if (loadGen !== contentLoadGeneration.impact) return;
         currentImpactData = normalizeImpactData(metrics);
         renderImpactMetrics(currentImpactData);
+        if (isAdminPage()) updateLocalImpactList();
         notifySectionContentLoaded();
     } catch (error) {
         console.error('Erreur lors du chargement des métriques impact:', error);
@@ -6053,49 +6081,36 @@ function initImpactAdmin() {
 
 function updateLocalImpactList() {
     const list = document.getElementById('localImpactList');
-    const form = document.getElementById('addImpactForm');
-    const submitBtn = document.getElementById('impactSubmitBtn');
     if (!list) return;
 
     const metrics = normalizeImpactData(currentImpactData);
     if (!metrics.length) {
-        list.innerHTML = '<p style="color: var(--text-secondary);">Aucune métrique enregistrée.</p>';
+        list.innerHTML = '<p class="admin-empty">Aucune métrique pour le moment.</p>';
+        adminListReady('impact');
         return;
     }
 
     list.innerHTML = metrics.map(function (m, i) {
-        return (
-            '<div class="admin-article-item">' +
-            '<div class="admin-article-info">' +
-            '<strong>' + escapeHtml(m.value) + '</strong>' +
-            '<p>' + escapeHtml(m.label) + '</p>' +
-            '<small>Ordre ' + m.display_order +
-            ' · ' + (m.is_visible ? 'Visible' : 'Masquée') +
-            ' · ' + (m.is_featured ? 'Principale' : 'Secondaire') + '</small>' +
-            '</div>' +
-            '<div class="admin-item-actions admin-item-actions--wrap">' +
-            '<button type="button" class="btn-edit btn-edit-impact" data-id="' + escapeHtml(m.id) + '" title="Modifier"><i class="fas fa-edit"></i></button>' +
-            '<button type="button" class="btn-edit btn-toggle-impact-visible" data-id="' + escapeHtml(m.id) + '" title="' + (m.is_visible ? 'Masquer' : 'Afficher') + '"><i class="fas fa-' + (m.is_visible ? 'eye-slash' : 'eye') + '"></i></button>' +
-            '<button type="button" class="btn-edit btn-toggle-impact-featured" data-id="' + escapeHtml(m.id) + '" title="Basculer mise en avant"><i class="fas fa-star"></i></button>' +
-            '<button type="button" class="btn-edit btn-move-impact-up" data-index="' + i + '" title="Monter"' + (i === 0 ? ' disabled' : '') + '><i class="fas fa-arrow-up"></i></button>' +
-            '<button type="button" class="btn-edit btn-move-impact-down" data-index="' + i + '" title="Descendre"' + (i === metrics.length - 1 ? ' disabled' : '') + '><i class="fas fa-arrow-down"></i></button>' +
-            '<button type="button" class="btn-remove-article btn-remove-impact" data-id="' + escapeHtml(m.id) + '" title="Supprimer"><i class="fas fa-trash"></i></button>' +
-            '</div></div>'
-        );
+        const byId = 'data-id="' + escapeAttr(m.id) + '"';
+        const byIndex = 'data-index="' + i + '"';
+        return adminItemHtml('impact', m, {
+            className: 'admin-impact-item' + (m.is_visible ? '' : ' is-hidden'),
+            title: m.label,
+            thumb: '<b>' + escapeHtml(m.value) + '</b>',
+            badges: (m.is_featured ? ['Principale'] : []).concat(m.is_visible ? [] : ['Masquée du site']),
+            actions:
+                adminActionBtn('btn-edit btn-edit-impact', 'fa-pen', 'Modifier', byId) +
+                adminActionBtn('btn-edit btn-toggle-impact-visible', m.is_visible ? 'fa-eye' : 'fa-eye-slash', m.is_visible ? 'Masquer du site' : 'Afficher sur le site', byId) +
+                adminActionBtn('btn-edit btn-toggle-impact-featured' + (m.is_featured ? ' is-on' : ''), 'fa-star', m.is_featured ? 'Ne plus mettre en avant' : 'Mettre en avant', byId) +
+                adminActionBtn('btn-edit btn-move-impact-up', 'fa-arrow-up', 'Monter', byIndex + (i === 0 ? ' disabled' : '')) +
+                adminActionBtn('btn-edit btn-move-impact-down', 'fa-arrow-down', 'Descendre', byIndex + (i === metrics.length - 1 ? ' disabled' : '')) +
+                adminActionBtn('btn-remove-article btn-remove-impact', 'fa-trash', 'Supprimer', byId)
+        });
     }).join('');
 
     list.querySelectorAll('.btn-edit-impact').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            const id = btn.getAttribute('data-id');
-            const metric = currentImpactData.find(function (m) { return m.id === id; });
-            if (!metric || !form) return;
-            document.getElementById('impactValue').value = metric.value || '';
-            document.getElementById('impactLabel').value = metric.label || '';
-            document.getElementById('impactDisplayOrder').value = metric.display_order;
-            document.getElementById('impactIsVisible').checked = metric.is_visible !== false;
-            document.getElementById('impactIsFeatured').checked = !!metric.is_featured;
-            form.dataset.editingId = metric.id;
-            if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
+            openQuickEditImpact(btn.getAttribute('data-id'));
         });
     });
 
@@ -6164,19 +6179,33 @@ function updateLocalImpactList() {
             const id = btn.getAttribute('data-id');
             const metric = currentImpactData.find(function (m) { return m.id === id; });
             if (!metric) return;
-            if (!confirm('Supprimer la métrique « ' + metric.value + ' » ?')) return;
-            if (form && form.dataset.editingId === id) {
-                form.reset();
-                form.dataset.editingId = '';
-                document.getElementById('impactIsVisible').checked = true;
-                if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-plus"></i> Ajouter la métrique';
-            }
-            setCurrentImpactDataset(currentImpactData.filter(function (m) { return m.id !== id; }));
+            const commit = function (next) {
+                setCurrentImpactDataset(next);
+                updateLocalImpactList();
+            };
+            commit(currentImpactData.filter(function (m) { return m.id !== id; }));
+            offerAdminUndo('Métrique supprimée.', async function () {
+                commit(currentImpactData.concat(metric));
+                await notifySupabasePortfolioPersist('impact');
+            });
             await notifySupabasePortfolioPersist('impact');
-            loadImpact();
-            updateLocalImpactList();
-            showToast('Métrique supprimée.', 'info');
         });
     });
+    adminListReady('impact');
+}
+
+function openQuickEditImpact(id) {
+    const form = document.getElementById('addImpactForm');
+    const metric = currentImpactData.find(function (m) { return m.id === id; });
+    if (!metric || !form) return;
+    document.getElementById('impactValue').value = metric.value || '';
+    document.getElementById('impactLabel').value = metric.label || '';
+    document.getElementById('impactDisplayOrder').value = metric.display_order;
+    document.getElementById('impactIsVisible').checked = metric.is_visible !== false;
+    document.getElementById('impactIsFeatured').checked = !!metric.is_featured;
+    form.dataset.editingId = metric.id;
+    const submitBtn = document.getElementById('impactSubmitBtn');
+    if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save"></i> Mettre à jour';
+    if (typeof window.openAdminEditor === 'function') window.openAdminEditor('impact');
 }
 
