@@ -12,28 +12,14 @@
     },
     "hero": {
       "ctaPrimary": "Me contacter",
-      "eyebrow": "UI/UX & développement Web3 · Goma, RD Congo",
-      "lead": "Je conçois des produits Web3 utiles et j'aide l'écosystème Cardano à grandir, depuis Goma.",
+      "eyebrow": "Goma, RD Congo",
+      "lead": "Je conçois et développe des produits Web3, et j'évalue ceux que la communauté Cardano finance.",
       "ctaProjects": "Voir mes projets",
-      "ctaCv": "Mon CV",
-      "proofs": {
-        "intersect": {
-          "title": "Élu dans 2 comités d'Intersect",
-          "desc": "Open Source, Membership & Community"
-        },
-        "catalyst": {
-          "title": "Réviseur de jalons",
-          "desc": "Project Catalyst, Cardano"
-        },
-        "safrochain": {
-          "title": "Opérateur de validateur",
-          "desc": "Réseau Safrochain"
-        }
-      }
+      "ctaCv": "Mon CV"
     },
     "impact": {
-      "title": "Impact en chiffres",
-      "intro": "Contributions mesurables au sein de l'écosystème Cardano et Web3.",
+      "title": "En chiffres",
+      "intro": "Mon travail dans Cardano et le Web3.",
       "yearsUnit": "ans",
       "yearsAgo": "d'exp."
     },
@@ -46,32 +32,32 @@
     },
     "services": {
       "title": "Services",
-      "intro": "Je réunis design, données, Web3 et la blockchain Cardano pour des résultats concrets : interfaces soignées, contenus clairs, formation pratique et accompagnement fiable de vos projets.",
+      "intro": "Ce que je peux faire pour votre projet.",
       "cta": "Me contacter",
       "cards": {
         "ui": {
           "title": "UI/UX & développement Web3",
-          "desc": "Interfaces utilisateur, parcours clairs et développement orienté produit, avec une forte sensibilité Cardano et écosystèmes Web3."
+          "desc": "Maquettes, parcours utilisateur et développement d'applications connectées à Cardano."
         },
         "data": {
           "title": "Bases de données",
-          "desc": "Conception, modélisation et gestion de bases de données pour sécuriser et structurer vos données."
+          "desc": "Conception, modélisation et gestion de bases de données."
         },
         "review": {
           "title": "Revue de projets Web2 & Web3",
-          "desc": "Lecture critique des livrables, jalons et cohérence produit entre Web2 et Web3."
+          "desc": "Lecture critique des livrables, des jalons et des preuves de réalisation."
         },
         "content": {
           "title": "Contenus Web3 & formation",
-          "desc": "Création de contenus, vulgarisation et sessions de formation pour faire monter en compétence vos équipes ou votre communauté."
+          "desc": "Articles, tutoriels et sessions de formation pour équipes et communautés."
         },
         "ambassador": {
           "title": "Ambassadeur blockchain",
-          "desc": "Plaidoyer et représentation autour de plusieurs blockchains, avec un ancrage fort sur Cardano et l’écosystème ouvert."
+          "desc": "Représentation et animation de communautés, d'abord autour de Cardano."
         },
         "stakepool": {
-          "title": "Stakepool Safrochain & infrastructure",
-          "desc": "Setup VPS, déploiement et maintenance du nœud Safrochain, gestion et monitoring de votre stakepool."
+          "title": "Validateur Safrochain & infrastructure",
+          "desc": "Installation du VPS, déploiement, maintenance et surveillance de votre nœud."
         }
       }
     },
@@ -101,21 +87,21 @@
     },
     "experiences": {
       "title": "Expériences",
-      "intro": "Mes engagements actuels dans l'écosystème Cardano et Web3.",
+      "intro": "Mes engagements actuels.",
       "loading": "Chargement des expériences...",
       "noExperiences": "Aucune expérience renseignée pour le moment.",
-      "readMore": "En savoir plus",
+      "readMore": "Lire la suite",
       "readLess": "Réduire",
-      "visitLink": "Visiter",
+      "visitLink": "Source",
       "previous": "Précédent",
       "next": "Suivant"
     },
     "projects": {
       "title": "Projets",
-      "intro": "Des produits en ligne auxquels j'ai contribué, du design au développement.",
+      "intro": "Le nombre de contributions est lu en direct sur GitHub.",
       "loading": "Chargement des projets...",
       "noProjects": "Aucun projet disponible pour le moment.",
-      "visit": "Visiter",
+      "visit": "Voir le site",
       "viewPresentation": "Présentation",
       "githubUnavailable": "Dépôt GitHub non communiqué",
       "descriptionBtn": "Détails",
@@ -141,10 +127,12 @@
         "contributions": "UI, IX",
         "description": "Vitrine mettant en avant l'organisation et la collaboration des équipes du hackathon CATS 2026, sous l'égide du Goma Hub."
       },
-      "roleLabel": "Mon rôle"
+      "roleLabel": "Mon rôle",
+      "merged": "{n} contributions fusionnées, la dernière {when}",
+      "mergedOne": "1 contribution fusionnée {when}"
     },
     "articles": {
-      "title": "Articles & Publications",
+      "title": "Articles",
       "loading": "Chargement des articles...",
       "noArticles": "Aucun article disponible pour le moment.",
       "readArticle": "Lire l'article",
@@ -179,15 +167,15 @@
       "sending": "Inscription en cours…"
     },
     "cv": {
-      "title": "Mon CV",
+      "title": "CV",
       "view": "Voir le CV",
       "hide": "Masquer le CV",
       "download": "Télécharger le CV (PDF)"
     },
     "contact": {
-      "title": "Travaillons ensemble",
+      "title": "Contact",
       "social": "Contact direct",
-      "form": "Formulaire de contact",
+      "form": "Écrivez-moi",
       "name": "Nom",
       "email": "Email",
       "subject": "Sujet",
@@ -205,6 +193,24 @@
       "developed": "Développé avec",
       "and": "et passion",
       "backToTop": "Retour en haut"
+    },
+    "ledger": {
+      "title": "Mandats en cours, vérifiables à la source",
+      "osc": {
+        "role": "Membre élu",
+        "org": "Open Source Committee, Intersect",
+        "proof": "Liste officielle des membres"
+      },
+      "mcc": {
+        "role": "Membre élu",
+        "org": "Membership & Community Committee, Intersect",
+        "proof": "Liste officielle des membres"
+      },
+      "validator": {
+        "role": "Opérateur de validateur",
+        "org": "Réseau Safrochain",
+        "proof": "Explorateur de la blockchain"
+      }
     }
   },
   "en": {
@@ -220,28 +226,14 @@
     },
     "hero": {
       "ctaPrimary": "Contact me",
-      "eyebrow": "UI/UX & Web3 development · Goma, DR Congo",
-      "lead": "I design and build useful Web3 products and help the Cardano ecosystem grow, from Goma.",
+      "eyebrow": "Goma, DR Congo",
+      "lead": "I design and build Web3 products, and review the ones the Cardano community funds.",
       "ctaProjects": "See my projects",
-      "ctaCv": "My resume",
-      "proofs": {
-        "intersect": {
-          "title": "Elected to 2 Intersect committees",
-          "desc": "Open Source, Membership & Community"
-        },
-        "catalyst": {
-          "title": "Milestone reviewer",
-          "desc": "Project Catalyst, Cardano"
-        },
-        "safrochain": {
-          "title": "Validator operator",
-          "desc": "Safrochain network"
-        }
-      }
+      "ctaCv": "My resume"
     },
     "impact": {
-      "title": "Impact in Numbers",
-      "intro": "Measurable contributions across the Cardano and Web3 ecosystem.",
+      "title": "In numbers",
+      "intro": "My work in Cardano and Web3.",
       "yearsUnit": "years",
       "yearsAgo": "ago"
     },
@@ -254,32 +246,32 @@
     },
     "services": {
       "title": "Services",
-      "intro": "I bring together design, data, Web3 and the Cardano blockchain to deliver tangible results: thoughtfully crafted interfaces, clear technical content, hands-on training and reliable project support.",
+      "intro": "What I can do for your project.",
       "cta": "Contact me",
       "cards": {
         "ui": {
           "title": "UI/UX & Web3 development",
-          "desc": "User interfaces, clear flows and product-minded development, with strong focus on Cardano and Web3 ecosystems."
+          "desc": "Mockups, user flows and development of applications connected to Cardano."
         },
         "data": {
           "title": "Databases",
-          "desc": "Design, modeling and database management to keep your product data structured and reliable."
+          "desc": "Database design, modeling and management."
         },
         "review": {
           "title": "Web2 & Web3 project review",
-          "desc": "Critical review of deliverables, milestones and product consistency across Web2 and Web3."
+          "desc": "Critical review of deliverables, milestones and proof of achievement."
         },
         "content": {
           "title": "Web3 content & training",
-          "desc": "Content creation, education and hands-on training to upskill teams and communities."
+          "desc": "Articles, tutorials and training sessions for teams and communities."
         },
         "ambassador": {
           "title": "Blockchain ambassador",
-          "desc": "Advocacy and representation across multiple blockchains, with a strong anchor on Cardano and open ecosystems."
+          "desc": "Representing and running communities, Cardano first."
         },
         "stakepool": {
-          "title": "Safrochain stakepool & infrastructure",
-          "desc": "VPS setup, Safrochain node deployment and maintenance, stakepool management and monitoring."
+          "title": "Safrochain validator & infrastructure",
+          "desc": "VPS setup, deployment, maintenance and monitoring of your node."
         }
       }
     },
@@ -309,21 +301,21 @@
     },
     "experiences": {
       "title": "Experience",
-      "intro": "My current commitments in the Cardano and Web3 ecosystem.",
+      "intro": "My current commitments.",
       "loading": "Loading experience...",
       "noExperiences": "No experience listed yet.",
-      "readMore": "Learn more",
+      "readMore": "Read more",
       "readLess": "Show less",
-      "visitLink": "Visit",
+      "visitLink": "Source",
       "previous": "Previous",
       "next": "Next"
     },
     "projects": {
       "title": "Projects",
-      "intro": "Live products I have contributed to, from design to development.",
+      "intro": "Contribution counts are read live from GitHub.",
       "loading": "Loading projects...",
       "noProjects": "No projects available at the moment.",
-      "visit": "Visit",
+      "visit": "View site",
       "viewPresentation": "Presentation",
       "githubUnavailable": "GitHub repository not shared",
       "descriptionBtn": "Details",
@@ -349,10 +341,12 @@
         "contributions": "UI, IX",
         "description": "A showcase highlighting the organization and collaboration of teams participating in the CATS 2026 Hackathon under the guidance of the Goma Hub."
       },
-      "roleLabel": "My role"
+      "roleLabel": "My role",
+      "merged": "{n} merged contributions, latest {when}",
+      "mergedOne": "1 contribution merged {when}"
     },
     "articles": {
-      "title": "Articles & Publications",
+      "title": "Articles",
       "loading": "Loading articles...",
       "noArticles": "No articles available at the moment.",
       "readArticle": "Read article",
@@ -387,15 +381,15 @@
       "sending": "Subscribing…"
     },
     "cv": {
-      "title": "My Resume",
+      "title": "Resume",
       "view": "View resume",
       "hide": "Hide resume",
       "download": "Download Resume (PDF)"
     },
     "contact": {
-      "title": "Let's work together",
+      "title": "Contact",
       "social": "Reach me directly",
-      "form": "Contact Form",
+      "form": "Write to me",
       "name": "Name",
       "email": "Email",
       "subject": "Subject",
@@ -413,6 +407,24 @@
       "developed": "Developed with",
       "and": "and passion",
       "backToTop": "Back to top"
+    },
+    "ledger": {
+      "title": "Current mandates, checkable at the source",
+      "osc": {
+        "role": "Elected member",
+        "org": "Open Source Committee, Intersect",
+        "proof": "Official member list"
+      },
+      "mcc": {
+        "role": "Elected member",
+        "org": "Membership & Community Committee, Intersect",
+        "proof": "Official member list"
+      },
+      "validator": {
+        "role": "Validator operator",
+        "org": "Safrochain network",
+        "proof": "Blockchain explorer"
+      }
     }
   }
 }

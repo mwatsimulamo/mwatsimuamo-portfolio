@@ -1,0 +1,42 @@
+{
+  "projects": [
+    {
+      "position": 1,
+      "title": "Cardano Impact DRC",
+      "demo": "https://www.cardanoimpactdrc.org/fr",
+      "github": "https://github.com/mwatsimulamo/cardanoimpactdrc",
+      "image": "https://www.cardanoimpactdrc.org/accueil/session-groupe.jpg",
+      "cardano": true,
+      "technologies": ["Next.js", "React", "TypeScript", "Tailwind CSS", "Supabase"],
+      "description": {
+        "fr": "Site du programme Cardano Learning & Research à Goma : inscriptions, équipes de recherche, concours, résultats et rapport 2026.",
+        "en": "Website of the Cardano Learning & Research programme in Goma: registration, research teams, contest, results and 2026 report."
+      },
+      "contributions": {
+        "fr": "Conception et développement du site public et de l'espace d'administration",
+        "en": "Design and development of the public site and the admin area"
+      }
+    },
+    {
+      "position": 3,
+      "title": "SeatLock",
+      "demo": "https://seatlock.site",
+      "github": "https://github.com/seatlock-cardano/seatlock",
+      "image": "https://raw.githubusercontent.com/seatlock-cardano/seatlock/master/brand/images/banner.png",
+      "cardano": true,
+      "technologies": ["Aiken", "TypeScript", "Mesh SDK"],
+      "description": {
+        "fr": "Dépôts et billets d'événements bloqués sur Cardano, rendus quand l'invité se présente. Projet open source, sur le réseau de test.",
+        "en": "Event deposits and tickets locked on Cardano and returned when the guest shows up. Open source, on the test network."
+      },
+      "contributions": {
+        "fr": "Contributeur : affichage de la devise selon le réseau, tADA ou ADA",
+        "en": "Contributor: currency display for each network, tADA or ADA"
+      }
+    }
+  ],
+  "repositories": {
+    "YnukaLabs": "https://github.com/jacquesmasuruku2/ynukalabs"
+  },
+  "deadLinks": ["https://docs-topaz-tau-22.vercel.app/"]
+}
