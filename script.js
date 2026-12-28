@@ -3841,37 +3841,57 @@ function getSkillCountLabel(count, isCertification) {
 // Compétences enregistrées dans la base mais masquées sur la page publique.
 const HIDDEN_SKILLS = ['project catalyst', 'plutus'];
 
+// Logos des outils ; une compétence absente de cette liste affiche son initiale.
+const SKILL_LOGOS = {
+    'html': 'html5.svg', 'tailwindcss': 'tailwindcss.svg', 'tailwind css': 'tailwindcss.svg', 'css': 'css.svg',
+    'next.js': 'nextdotjs.svg', 'react': 'react.svg', 'javascript': 'javascript.svg', 'typescript': 'typescript.svg',
+    'supabase': 'supabase.svg', 'node.js': 'nodedotjs.svg', 'nestjs': 'nestjs.svg', 'postgresql': 'postgresql.svg',
+    'cardano wallets': 'cardano.svg', 'marlowe': 'marlowe.webp', 'marlowe playground': 'marlowe.webp',
+    'blockfrost': 'blockfrost.webp', 'aiken': 'aiken.webp', 'haskell': 'haskell.svg', 'mesh sdk': 'mesh.webp',
+    'zealy quests': 'zealy.webp', 'canva': 'canva.webp', 'demeter.run': 'demeter.webp', 'mentimeter': 'mentimeter.webp',
+    'obsidian': 'obsidian.svg', 'git': 'git.svg', 'linux': 'linux.svg', 'figma': 'figma.svg',
+    'polkadot blockchain academy (pba-x)': 'polkadot.svg', 'midnight explorer': 'midnight.webp',
+    'behaviour change for climate': 'fas fa-leaf'
+};
+
 /**
- * Affiche la grille des catégories (vue principale).
+ * Mosaïque des compétences : chaque titre s'étire pour que toutes les lignes soient pleines.
  */
 function renderSkillsCategoriesGrid(skillsData) {
     const grid = document.getElementById('skillsCategoriesGrid');
     if (!grid) return;
 
-    grid.innerHTML = '';
-    SKILL_CATEGORIES.forEach(function (categoryKey) {
+    grid.innerHTML = '<div></div><div></div>';
+    ['blockchain', 'tools', 'frontend', 'backend', 'certifications'].forEach(function (categoryKey, index) {
         const meta = SKILL_CATEGORY_META[categoryKey];
-        if (!meta) return;
 
-        const skills = skillsData[categoryKey] || [];
-        const names = skills.filter(function (skill) {
+        const skills = (skillsData[categoryKey] || []).filter(function (skill) {
             return !HIDDEN_SKILLS.includes(String(skill.name || '').trim().toLowerCase());
         }).sort(function (a, b) {
             return (Number(b.level) || 0) - (Number(a.level) || 0);
-        }).map(function (skill) {
+        });
+        if (!skills.length) return;
+
+        const tiles = skills.map(function (skill) {
+            const name = String(skill.name || '').trim();
+            const logo = SKILL_LOGOS[name.toLowerCase()];
+            const mark = /^fa/.test(logo || '') ? '<b aria-hidden="true"><i class="' + logo + '"></i></b>' : logo
+                ? '<img src="assets/images/skills/' + logo + '" alt="" width="40" height="40" loading="lazy" decoding="async">'
+                : '<b aria-hidden="true">' + escapeHtml(name.charAt(0).toUpperCase()) + '</b>';
             // Seules les certifications renvoient vers une preuve ; les autres liens mènent au site de l'outil.
             const url = meta.certifications ? String(skill.link || '').trim() : '';
-            const icon = String(skill.icon || '').toLowerCase();
-            const iconHtml = '<i class="' + (/^fa[bs] fa-[a-z0-9-]+$/.test(icon) ? icon : meta.icon) + '" aria-hidden="true"></i>';
-            return '<li>' + iconHtml + (/^https?:/i.test(url)
-                ? '<a href="' + escapeAttr(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(skill.name) + '</a>'
-                : '<span>' + escapeHtml(skill.name) + '</span>') + '</li>';
+            const body = mark + '<span>' + escapeHtml(name) + '</span>';
+            return '<li>' + (/^https?:/i.test(url)
+                ? '<a class="skill-tile" href="' + escapeAttr(url) + '" target="_blank" rel="noopener noreferrer">' + body + '</a>'
+                : '<div class="skill-tile">' + body + '</div>') + '</li>';
         }).join('');
-        const card = document.createElement('div');
-        card.className = 'skill-card' + (meta.certifications ? ' skill-card--proofs' : '');
-        card.innerHTML = '<h3><span class="card-icon" aria-hidden="true"><i class="' + meta.icon + '"></i></span>' + escapeHtml(getSkillCategoryLabel(meta.labelKey)) + '</h3><ul>' + names + '</ul>';
 
-        grid.appendChild(card);
+        const group = document.createElement('section');
+        group.className = 'skill-group skill-group--' + categoryKey + (skills.length % 4 < 2 ? ' skill-group--wide' : '');
+        group.style.setProperty('--fill-4', 4 - skills.length % 4);
+        group.style.setProperty('--fill-3', 3 - skills.length % 3);
+        group.innerHTML = '<h3><i class="' + meta.icon + '" aria-hidden="true"></i><span>' + escapeHtml(getSkillCategoryLabel(meta.labelKey)) + '</span></h3><ul>' + tiles + '</ul>';
+        grid.children[index < 2 ? 0 : 1].appendChild(group);
     });
 }
 
