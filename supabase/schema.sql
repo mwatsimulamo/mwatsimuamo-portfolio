@@ -1,5 +1,8 @@
 -- Portfolio : contenu centralisé + storage + engagement articles
 -- Script idempotent (peut être relancé sans erreur)
+-- À exécuter AVANT migrations/20261228120000_secure_access.sql, qui ajoute les droits
+-- de l'administrateur et les fonctions de likes / commentaires.
+-- Écriture : aucune règle ici (refus par défaut). Voir migrations/20261228120000_secure_access.sql
 
 -- ============================================================
 -- 1) Contenus portfolio (projects/articles/experiences/skills)
@@ -23,28 +26,12 @@ create policy "portfolio_content_select_public"
 
 drop policy if exists "portfolio_content_insert_authenticated" on public.portfolio_content;
 drop policy if exists "portfolio_content_insert_admin_only" on public.portfolio_content;
-create policy "portfolio_content_insert_admin_only"
-  on public.portfolio_content
-  for insert
-  to authenticated
-  with check (true);
 
 drop policy if exists "portfolio_content_update_authenticated" on public.portfolio_content;
 drop policy if exists "portfolio_content_update_admin_only" on public.portfolio_content;
-create policy "portfolio_content_update_admin_only"
-  on public.portfolio_content
-  for update
-  to authenticated
-  using (true)
-  with check (true);
 
 drop policy if exists "portfolio_content_delete_authenticated" on public.portfolio_content;
 drop policy if exists "portfolio_content_delete_admin_only" on public.portfolio_content;
-create policy "portfolio_content_delete_admin_only"
-  on public.portfolio_content
-  for delete
-  to authenticated
-  using (true);
 
 -- ============================================================
 -- 2) Storage images inline (markdown articles)
@@ -60,26 +47,10 @@ create policy "portfolio_inline_images_public_read"
   using (bucket_id = 'portfolio-inline-images');
 
 drop policy if exists "portfolio_inline_images_auth_insert" on storage.objects;
-create policy "portfolio_inline_images_auth_insert"
-  on storage.objects
-  for insert
-  to authenticated
-  with check (bucket_id = 'portfolio-inline-images');
 
 drop policy if exists "portfolio_inline_images_auth_update" on storage.objects;
-create policy "portfolio_inline_images_auth_update"
-  on storage.objects
-  for update
-  to authenticated
-  using (bucket_id = 'portfolio-inline-images')
-  with check (bucket_id = 'portfolio-inline-images');
 
 drop policy if exists "portfolio_inline_images_auth_delete" on storage.objects;
-create policy "portfolio_inline_images_auth_delete"
-  on storage.objects
-  for delete
-  to authenticated
-  using (bucket_id = 'portfolio-inline-images');
 
 -- ============================================================
 -- 3) Engagement public des articles (likes/réactions/commentaires)
@@ -102,26 +73,9 @@ create policy "article_engagement_select_public"
 
 drop policy if exists "article_engagement_insert_public" on public.article_engagement;
 drop policy if exists "article_engagement_insert_authenticated" on public.article_engagement;
-create policy "article_engagement_insert_authenticated"
-  on public.article_engagement
-  for insert
-  with check (
-    likes >= 0
-    and jsonb_typeof(reactions) = 'object'
-    and jsonb_typeof(comments) = 'array'
-  );
 
 drop policy if exists "article_engagement_update_public" on public.article_engagement;
 drop policy if exists "article_engagement_update_authenticated" on public.article_engagement;
-create policy "article_engagement_update_authenticated"
-  on public.article_engagement
-  for update
-  using (true)
-  with check (
-    likes >= 0
-    and jsonb_typeof(reactions) = 'object'
-    and jsonb_typeof(comments) = 'array'
-  );
 
 -- ============================================================
 -- 4) Newsletter (inscriptions + notifications articles)
@@ -154,8 +108,3 @@ create policy "newsletter_insert_public"
   );
 
 drop policy if exists "newsletter_select_authenticated" on public.newsletter_subscribers;
-create policy "newsletter_select_authenticated"
-  on public.newsletter_subscribers
-  for select
-  to authenticated
-  using (true);

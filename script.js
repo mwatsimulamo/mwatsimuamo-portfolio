@@ -1852,11 +1852,7 @@ async function fetchArticleEngagement(slug) {
     if (typeof window.fetchArticleEngagementFromSupabase === 'function') {
         const remote = await window.fetchArticleEngagementFromSupabase(key);
         if (remote && remote.ok && remote.data) {
-            const state = {
-                likes: Number(remote.data.likes) || 0,
-                reactions: (remote.data.reactions && typeof remote.data.reactions === 'object') ? remote.data.reactions : {},
-                comments: Array.isArray(remote.data.comments) ? remote.data.comments : []
-            };
+            const state = normalizeArticleEngagement(remote.data);
             articleEngagementCache[key] = state;
             return state;
         }
@@ -1866,27 +1862,47 @@ async function fetchArticleEngagement(slug) {
     return local;
 }
 
-async function saveArticleEngagement(slug, state) {
-    const key = String(slug || '').trim();
-    if (!key) return false;
-    articleEngagementCache[key] = state;
-    if (typeof window.persistArticleEngagementToSupabase === 'function') {
-        const out = await window.persistArticleEngagementToSupabase(key, state);
-        if (out && out.ok) return true;
-    }
-    const all = getArticleEngagementStore();
-    all[key] = state;
-    setArticleEngagementStore(all);
-    return false;
+function normalizeArticleEngagement(data) {
+    return {
+        likes: Number(data.likes) || 0,
+        reactions: (data.reactions && typeof data.reactions === 'object') ? data.reactions : {},
+        comments: Array.isArray(data.comments) ? data.comments : []
+    };
 }
 
-async function updateArticleEngagement(slug, updater) {
+/**
+ * Enregistre une action (like, reaction, comment, deleteComment) puis rafraîchit l'article.
+ * Sans Supabase configuré (site en local), applique `localUpdater` dans le navigateur.
+ * @returns {Promise<boolean>} true si l'action est enregistrée
+ */
+async function sendArticleEngagement(slug, action, params, localUpdater) {
     const key = String(slug || '').trim();
-    if (!key) return null;
-    const current = await fetchArticleEngagement(key);
-    const next = updater ? updater(current) : current;
-    await saveArticleEngagement(key, next);
-    return next;
+    if (!key) return false;
+    let out = { ok: false, reason: 'no_client' };
+    if (typeof window.sendArticleEngagementToSupabase === 'function') {
+        try {
+            out = await window.sendArticleEngagementToSupabase(action, Object.assign({ p_slug: key }, params));
+        } catch (err) {
+            out = { ok: false, reason: (err && err.message) || 'network' };
+        }
+    }
+    if (out.ok && out.data) {
+        articleEngagementCache[key] = normalizeArticleEngagement(out.data);
+    } else if (out.reason === 'no_client') {
+        const next = localUpdater(await fetchArticleEngagement(key));
+        articleEngagementCache[key] = next;
+        const all = getArticleEngagementStore();
+        all[key] = next;
+        setArticleEngagementStore(all);
+    } else {
+        console.warn('[Engagement]', out.reason);
+        showToast(/too_fast/.test(out.reason || '')
+            ? 'Trop de commentaires en peu de temps. Réessayez dans une minute.'
+            : 'Action non enregistrée. Réessayez plus tard.', 'error');
+        return false;
+    }
+    if (currentReaderArticleSlug === key) renderReaderEngagement(key);
+    return true;
 }
 
 function renderArticleComments(comments) {
@@ -2007,10 +2023,8 @@ function initArticleReaderModal() {
     if (likeBtn) {
         likeBtn.addEventListener('click', function () {
             if (!currentReaderArticleSlug) return;
-            updateArticleEngagement(currentReaderArticleSlug, function (state) {
+            sendArticleEngagement(currentReaderArticleSlug, 'like', {}, function (state) {
                 return Object.assign({}, state, { likes: (state.likes || 0) + 1 });
-            }).then(function () {
-                renderReaderEngagement(currentReaderArticleSlug);
             });
         });
     }
@@ -2019,12 +2033,10 @@ function initArticleReaderModal() {
             const btn = e.target.closest('.reaction-btn[data-emoji]');
             if (!btn || !currentReaderArticleSlug) return;
             const emoji = btn.getAttribute('data-emoji');
-            updateArticleEngagement(currentReaderArticleSlug, function (state) {
+            sendArticleEngagement(currentReaderArticleSlug, 'reaction', { p_emoji: emoji }, function (state) {
                 const reactions = Object.assign({}, state.reactions || {});
                 reactions[emoji] = (reactions[emoji] || 0) + 1;
                 return Object.assign({}, state, { reactions: reactions });
-            }).then(function () {
-                renderReaderEngagement(currentReaderArticleSlug);
             });
         });
     }
@@ -2035,16 +2047,19 @@ function initArticleReaderModal() {
             const txt = commentInput ? commentInput.value.trim() : '';
             if (!txt) return;
             const name = commentName && commentName.value.trim() ? commentName.value.trim() : 'Lecteur';
-            const date = new Date().toLocaleString();
-            updateArticleEngagement(currentReaderArticleSlug, function (state) {
-                const comments = Array.isArray(state.comments) ? state.comments.slice() : [];
-                comments.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name: name, text: txt, date: date });
-                return Object.assign({}, state, { comments: comments.slice(0, 100) });
-            }).then(function () {
-                renderReaderEngagement(currentReaderArticleSlug);
+            sendArticleEngagement(currentReaderArticleSlug, 'comment', { p_name: name, p_text: txt }, function (state) {
+                const comment = {
+                    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+                    name: name,
+                    text: txt,
+                    date: new Date().toLocaleString()
+                };
+                return Object.assign({}, state, { comments: [comment].concat(state.comments || []) });
+            }).then(function (saved) {
+                if (!saved) return;
+                if (commentInput) commentInput.value = '';
+                showToast('Commentaire publié.', 'success');
             });
-            if (commentInput) commentInput.value = '';
-            showToast('Commentaire publié.', 'success');
         });
     }
     if (commentsList) {
@@ -2056,16 +2071,14 @@ function initArticleReaderModal() {
                 return;
             }
             const commentId = btn.getAttribute('data-comment-id');
-            updateArticleEngagement(currentReaderArticleSlug, function (state) {
-                const comments = Array.isArray(state.comments) ? state.comments.slice() : [];
-                const next = comments.filter(function (c, idx) {
+            sendArticleEngagement(currentReaderArticleSlug, 'deleteComment', { p_comment_id: commentId }, function (state) {
+                const next = (state.comments || []).filter(function (c, idx) {
                     const cid = c && c.id ? String(c.id) : `legacy-${idx}`;
                     return cid !== commentId;
                 });
                 return Object.assign({}, state, { comments: next });
-            }).then(function () {
-                renderReaderEngagement(currentReaderArticleSlug);
-                showToast('Commentaire supprimé.', 'success');
+            }).then(function (saved) {
+                if (saved) showToast('Commentaire supprimé.', 'success');
             });
         });
     }

@@ -31,8 +31,4 @@ create policy "newsletter_insert_public"
   );
 
 drop policy if exists "newsletter_select_authenticated" on public.newsletter_subscribers;
-create policy "newsletter_select_authenticated"
-  on public.newsletter_subscribers
-  for select
-  to authenticated
-  using (true);
+-- Lecture : réservée à l'admin, voir migrations/20261228120000_secure_access.sql
