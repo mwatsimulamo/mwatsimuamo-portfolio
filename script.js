@@ -1542,13 +1542,10 @@ async function addCuratedProjects(projects) {
         return projects;
     }
     const cleanUrl = function (url) { return String(url || '').trim().toLowerCase().replace(/\/+$/, ''); };
-    const dead = (extra.deadLinks || []).map(cleanUrl);
-    const repositories = extra.repositories || {};
+    // Clé = lien de démo encore enregistré dans la base : le corriger dans l'admin désactive la mise à jour.
+    const updates = extra.updates || {};
     const list = projects.map(function (p) {
-        const copy = Object.assign({}, p);
-        if (dead.includes(cleanUrl(copy.demo))) copy.demo = '';
-        if (!copy.github && repositories[copy.title]) copy.github = repositories[copy.title];
-        return copy;
+        return Object.assign({}, p, updates[cleanUrl(p.demo)]);
     });
     (extra.projects || []).forEach(function (p) {
         const known = projects.some(function (q) {
@@ -1557,57 +1554,6 @@ async function addCuratedProjects(projects) {
         if (!known) list.splice(Math.min(p.position, list.length), 0, p);
     });
     return list;
-}
-
-const GITHUB_LOGIN = 'mwatsimulamo';
-let githubActivityPromise = null;
-
-/** Contributions fusionnées par dépôt, lues sur l'API publique de GitHub (gardées 1 h dans l'onglet). */
-function fetchGithubActivity() {
-    if (githubActivityPromise) return githubActivityPromise;
-    githubActivityPromise = (async function () {
-        const cacheKey = 'github-activity';
-        try {
-            const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
-            if (cached && Date.now() - cached.at < 3600000) return cached.repos;
-        } catch (e) { /* cache illisible */ }
-        const response = await fetch('https://api.github.com/search/issues?per_page=100&q=' + encodeURIComponent('author:' + GITHUB_LOGIN + ' is:pr is:merged'));
-        if (!response.ok) throw new Error('GitHub ' + response.status);
-        const data = await response.json();
-        // Au-delà de 100 résultats le compte serait faux : mieux vaut ne rien afficher.
-        if (data.total_count > data.items.length) return {};
-        const repos = {};
-        data.items.forEach(function (pr) {
-            const name = pr.repository_url.split('/repos/')[1].toLowerCase();
-            const mergedAt = pr.pull_request.merged_at;
-            const repo = repos[name] || (repos[name] = { count: 0, last: '' });
-            repo.count += 1;
-            if (mergedAt > repo.last) repo.last = mergedAt;
-        });
-        try { sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), repos: repos })); } catch (e) { /* stockage refusé */ }
-        return repos;
-    })();
-    return githubActivityPromise;
-}
-
-async function showGithubActivity(grid) {
-    let repos;
-    try {
-        repos = await fetchGithubActivity();
-    } catch (e) {
-        return; // Sans réponse de GitHub, les cartes restent complètes sans cette ligne.
-    }
-    grid.querySelectorAll('[data-repo]').forEach(function (slot) {
-        const repo = repos[slot.dataset.repo.toLowerCase()];
-        if (!repo) return;
-        const days = Math.round((new Date(repo.last) - Date.now()) / 86400000);
-        const rtf = new Intl.RelativeTimeFormat(currentLang, { numeric: 'auto' });
-        const when = days > -45 ? rtf.format(days, 'day') : rtf.format(Math.round(days / 30.4), 'month');
-        const template = getTranslationStringByPath(repo.count === 1 ? 'projects.mergedOne' : 'projects.merged') || '';
-        slot.textContent = template.replace('{n}', repo.count).replace('{when}', when);
-        slot.href = 'https://github.com/' + slot.dataset.repo + '/pulls?q=' + encodeURIComponent('is:pr is:merged author:' + GITHUB_LOGIN);
-        slot.hidden = false;
-    });
 }
 
 async function loadProjects() {
@@ -1667,7 +1613,6 @@ async function loadProjects() {
                 const projectCard = createProjectCard(project, index);
                 projectsGrid.appendChild(projectCard);
             });
-            showGithubActivity(projectsGrid);
             refreshAdminOnlyVisibility();
         }
         if (isAdminPage() && typeof updateLocalProjectsList === 'function') {
@@ -2408,9 +2353,10 @@ function createProjectCard(project, projectIndex) {
     `;
     imageHTML += '</div>';
 
-    const techText = (Array.isArray(project.technologies) ? project.technologies : [])
-        .map(sanitizeTechLabel).filter(Boolean).join(', ');
-    const techRowHTML = techText ? `<p class="project-tech">${escapeHtml(techText)}</p>` : '';
+    const techItems = (Array.isArray(project.technologies) ? project.technologies : [])
+        .map(sanitizeTechLabel).filter(Boolean).slice(0, 5)
+        .map(function (tech) { return `<li>${escapeHtml(tech)}</li>`; }).join('');
+    const techRowHTML = techItems ? `<ul class="project-tech">${techItems}</ul>` : '';
 
     const t = translations[currentLang] && translations[currentLang].projects ? translations[currentLang].projects : {};
     const codeText = t.viewCode || 'Code';
@@ -2428,10 +2374,6 @@ function createProjectCard(project, projectIndex) {
     const hasOverviewContent = !!(rawContrib || rawDesc);
     const roleSummary = String(rawContrib || '').replace(/\s*✓\s*/g, ' ').trim();
 
-    const repoMatch = hasGh && String(project.github).match(/github\.com\/([^/]+\/[^/?#]+)/i);
-    const activityHTML = repoMatch
-        ? `<a class="project-activity" data-repo="${escapeAttr(repoMatch[1])}" target="_blank" rel="noopener noreferrer" hidden></a>`
-        : '';
     const externalLink = function (url, label) {
         return `<a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
     };
@@ -2450,7 +2392,6 @@ function createProjectCard(project, projectIndex) {
             ${rawDesc ? `<p class="project-summary">${escapeHtml(rawDesc)}</p>` : ''}
             ${roleSummary ? `<p class="project-role"><strong>${escapeHtml(t.roleLabel || 'Mon rôle')}</strong> ${escapeHtml(roleSummary)}</p>` : ''}
             ${techRowHTML}
-            ${activityHTML}
             ${footerHTML}
         </div>
     `;
@@ -2707,6 +2648,9 @@ function mergeExperiencesListsPreferLocal(local, remote) {
  */
 function getExperienceIconClass(exp) {
     const hay = ((exp.title || '') + ' ' + (exp.organization || '')).toLowerCase();
+    if (/stake ?pool|validator|validateur/.test(hay)) return 'fas fa-server';
+    if (/ambassad/.test(hay)) return 'fas fa-bullhorn';
+    if (/open source/.test(hay)) return 'fas fa-code-branch';
     if (/review|reviewer|milestone|audit/.test(hay)) return 'fas fa-clipboard-check';
     if (/train|formateur|speaker|hub|education/.test(hay)) return 'fas fa-chalkboard-teacher';
     if (/moderat|community|communaut/.test(hay)) return 'fas fa-users';
@@ -2777,6 +2721,7 @@ function createExperienceItem(exp, expIndex) {
 
     item.innerHTML = `
         <div class="experience-card-top">
+            <span class="card-icon" aria-hidden="true"><i class="${getExperienceIconClass(exp)}"></i></span>
             <div class="experience-card-heading">
                 <h3 class="experience-title">${escapeHtml(sanitizeDisplayDashes(localizeContent(exp.title)))}</h3>
                 ${orgHtml}
@@ -3911,13 +3856,15 @@ function renderSkillsCategoriesGrid(skillsData) {
         }).map(function (skill) {
             // Seules les certifications renvoient vers une preuve ; les autres liens mènent au site de l'outil.
             const url = meta.certifications ? String(skill.link || '').trim() : '';
-            return '<li>' + (/^https?:/i.test(url)
+            const icon = String(skill.icon || '').toLowerCase();
+            const iconHtml = '<i class="' + (/^fa[bs] fa-[a-z0-9-]+$/.test(icon) ? icon : meta.icon) + '" aria-hidden="true"></i>';
+            return '<li>' + iconHtml + (/^https?:/i.test(url)
                 ? '<a href="' + escapeAttr(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(skill.name) + '</a>'
                 : escapeHtml(skill.name)) + '</li>';
         }).join('');
         const card = document.createElement('div');
-        card.className = 'skill-row' + (meta.certifications ? ' skill-row--proofs' : '');
-        card.innerHTML = '<h3>' + escapeHtml(getSkillCategoryLabel(meta.labelKey)) + '</h3><ul>' + names + '</ul>';
+        card.className = 'skill-card' + (meta.certifications ? ' skill-card--proofs' : '');
+        card.innerHTML = '<h3><span class="card-icon" aria-hidden="true"><i class="' + meta.icon + '"></i></span>' + escapeHtml(getSkillCategoryLabel(meta.labelKey)) + '</h3><ul>' + names + '</ul>';
 
         grid.appendChild(card);
     });

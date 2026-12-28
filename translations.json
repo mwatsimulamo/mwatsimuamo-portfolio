@@ -98,7 +98,7 @@
     },
     "projects": {
       "title": "Projets",
-      "intro": "Le nombre de contributions est lu en direct sur GitHub.",
+      "intro": "Des produits en ligne auxquels je contribue, du design au code.",
       "loading": "Chargement des projets...",
       "noProjects": "Aucun projet disponible pour le moment.",
       "visit": "Voir le site",
@@ -127,9 +127,7 @@
         "contributions": "UI, IX",
         "description": "Vitrine mettant en avant l'organisation et la collaboration des équipes du hackathon CATS 2026, sous l'égide du Goma Hub."
       },
-      "roleLabel": "Mon rôle",
-      "merged": "{n} contributions fusionnées, la dernière {when}",
-      "mergedOne": "1 contribution fusionnée {when}"
+      "roleLabel": "Mon rôle"
     },
     "articles": {
       "title": "Articles",
@@ -210,7 +208,20 @@
         "role": "Opérateur de validateur",
         "org": "Réseau Safrochain",
         "proof": "Explorateur de la blockchain"
+      },
+      "ambassador": {
+        "role": "Ambassadeur Cardano",
+        "org": "Programme des ambassadeurs, Cardano",
+        "proof": "Annuaire officiel"
       }
+    },
+    "field": {
+      "title": "Sur le terrain, à Goma",
+      "intro": "Ateliers et sessions Cardano avec les étudiants et les équipes de la ville.",
+      "atelier": "Atelier pratique",
+      "session": "Ouverture du programme",
+      "gouvernance": "Session sur la gouvernance Cardano",
+      "groupe": "Cardano Learning & Research, 2026"
     }
   },
   "en": {
@@ -312,7 +323,7 @@
     },
     "projects": {
       "title": "Projects",
-      "intro": "Contribution counts are read live from GitHub.",
+      "intro": "Live products I contribute to, from design to code.",
       "loading": "Loading projects...",
       "noProjects": "No projects available at the moment.",
       "visit": "View site",
@@ -341,9 +352,7 @@
         "contributions": "UI, IX",
         "description": "A showcase highlighting the organization and collaboration of teams participating in the CATS 2026 Hackathon under the guidance of the Goma Hub."
       },
-      "roleLabel": "My role",
-      "merged": "{n} merged contributions, latest {when}",
-      "mergedOne": "1 contribution merged {when}"
+      "roleLabel": "My role"
     },
     "articles": {
       "title": "Articles",
@@ -424,7 +433,20 @@
         "role": "Validator operator",
         "org": "Safrochain network",
         "proof": "Blockchain explorer"
+      },
+      "ambassador": {
+        "role": "Cardano Ambassador",
+        "org": "Ambassador Program, Cardano",
+        "proof": "Official directory"
       }
+    },
+    "field": {
+      "title": "In the field, in Goma",
+      "intro": "Cardano workshops and sessions with the city's students and teams.",
+      "atelier": "Hands-on workshop",
+      "session": "Programme opening",
+      "gouvernance": "Session on Cardano governance",
+      "groupe": "Cardano Learning & Research, 2026"
     }
   }
 }

@@ -19,7 +19,7 @@
     <meta name="theme-color" content="#ffffff">
     <title>Olivier Mwatsimulamo | UI/UX & Web3, Cardano</title>
 
-    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "name": "Olivier Mwatsimulamo", "url": "https://mwatsimuamo.vercel.app/", "image": "https://mwatsimuamo.vercel.app/assets/images/profile.png", "address": {"@type": "PostalAddress", "addressLocality": "Goma", "addressCountry": "CD"}, "knowsAbout": ["UI/UX", "Web3", "Cardano"], "sameAs": ["https://github.com/mwatsimulamo", "https://x.com/OlivierMWATSIM1", "https://www.linkedin.com/in/olivier-mwatsimulamo-389b51233"]}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "name": "Olivier Mwatsimulamo", "url": "https://mwatsimuamo.vercel.app/", "image": "https://mwatsimuamo.vercel.app/assets/images/olivier-mwatsimulamo.jpg", "address": {"@type": "PostalAddress", "addressLocality": "Goma", "addressCountry": "CD"}, "knowsAbout": ["UI/UX", "Web3", "Cardano"], "sameAs": ["https://github.com/mwatsimulamo", "https://x.com/OlivierMWATSIM1", "https://www.linkedin.com/in/olivier-mwatsimulamo-389b51233"]}</script>
 
     <link rel="icon" type="image/png" sizes="64x64" href="assets/images/favicon-64.png">
     <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
@@ -115,7 +115,7 @@
             </div>
             <div class="hero-visual">
                 <div class="hero-photo-wrap">
-                    <img src="assets/images/profile.png" alt="Olivier Mwatsimulamo" class="hero-photo" width="520" height="620" loading="eager" fetchpriority="high" decoding="async">
+                    <img src="assets/images/olivier-mwatsimulamo.jpg" alt="Olivier Mwatsimulamo" class="hero-photo" width="880" height="1100" loading="eager" fetchpriority="high" decoding="async">
                 </div>
             </div>
         </div>
@@ -123,18 +123,27 @@
             <h2 class="ledger-title" data-i18n="ledger.title">Mandats en cours, vérifiables à la source</h2>
             <ul class="ledger">
                 <li>
+                    <span class="card-icon" aria-hidden="true"><i class="fas fa-bullhorn"></i></span>
+                    <strong data-i18n="ledger.ambassador.role">Ambassadeur Cardano</strong>
+                    <span class="ledger-org" data-i18n="ledger.ambassador.org">Programme des ambassadeurs, Cardano</span>
+                    <a href="https://cardano.org/ambassadors/" target="_blank" rel="noopener" data-i18n="ledger.ambassador.proof">Annuaire officiel</a>
+                </li>
+                <li>
+                    <span class="card-icon" aria-hidden="true"><i class="fas fa-code-branch"></i></span>
                     <strong data-i18n="ledger.osc.role">Membre élu</strong>
-                    <span data-i18n="ledger.osc.org">Open Source Committee, Intersect</span>
+                    <span class="ledger-org" data-i18n="ledger.osc.org">Open Source Committee, Intersect</span>
                     <a href="https://opensourcecommittee.docs.intersectmbo.org/about/readme/committee-members" target="_blank" rel="noopener" data-i18n="ledger.osc.proof">Liste officielle des membres</a>
                 </li>
                 <li>
+                    <span class="card-icon" aria-hidden="true"><i class="fas fa-users"></i></span>
                     <strong data-i18n="ledger.mcc.role">Membre élu</strong>
-                    <span data-i18n="ledger.mcc.org">Membership &amp; Community Committee, Intersect</span>
+                    <span class="ledger-org" data-i18n="ledger.mcc.org">Membership &amp; Community Committee, Intersect</span>
                     <a href="https://membershipcommittee.docs.intersectmbo.org/about/committee-members" target="_blank" rel="noopener" data-i18n="ledger.mcc.proof">Liste officielle des membres</a>
                 </li>
                 <li>
+                    <span class="card-icon" aria-hidden="true"><i class="fas fa-server"></i></span>
                     <strong data-i18n="ledger.validator.role">Opérateur de validateur</strong>
-                    <span data-i18n="ledger.validator.org">Réseau Safrochain</span>
+                    <span class="ledger-org" data-i18n="ledger.validator.org">Réseau Safrochain</span>
                     <a href="https://explorer.safrochain.com/validator/addr_safrovaloper1tfq0t2xyp6jffxvse4zfej23jnv6trqxwhuqju" target="_blank" rel="noopener" data-i18n="ledger.validator.proof">Explorateur de la blockchain</a>
                 </li>
             </ul>
@@ -160,12 +169,38 @@
             <header class="projects-section-head">
                 <div class="projects-head-text">
                     <h2 class="section-title projects-section-title" data-i18n="projects.title">Projets</h2>
-                    <p class="projects-intro" data-i18n="projects.intro">Le nombre de contributions est lu en direct sur GitHub.</p>
+                    <p class="projects-intro" data-i18n="projects.intro">Des produits en ligne auxquels je contribue, du design au code.</p>
                 </div>
             </header>
             <div class="projects-grid" id="projectsGrid">
                 <!-- Les projets seront chargés dynamiquement depuis projects.json -->
                 <div class="loading" data-i18n="projects.loading">Chargement des projets...</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section Terrain -->
+    <section id="terrain" class="section field-section">
+        <div class="container">
+            <h2 class="section-title" data-i18n="field.title">Sur le terrain, à Goma</h2>
+            <p class="projects-intro" data-i18n="field.intro">Ateliers et sessions Cardano avec les étudiants et les équipes de la ville.</p>
+            <div class="field-grid">
+                <figure>
+                    <img src="assets/images/terrain/atelier.jpg" alt="" width="1000" height="615" loading="lazy" decoding="async">
+                    <figcaption data-i18n="field.atelier">Atelier pratique</figcaption>
+                </figure>
+                <figure>
+                    <img src="assets/images/terrain/session.jpg" alt="" width="1000" height="606" loading="lazy" decoding="async">
+                    <figcaption data-i18n="field.session">Ouverture du programme</figcaption>
+                </figure>
+                <figure>
+                    <img src="assets/images/terrain/gouvernance.jpg" alt="" width="1000" height="606" loading="lazy" decoding="async">
+                    <figcaption data-i18n="field.gouvernance">Session sur la gouvernance Cardano</figcaption>
+                </figure>
+                <figure>
+                    <img src="assets/images/terrain/groupe.jpg" alt="" width="1000" height="606" loading="lazy" decoding="async">
+                    <figcaption data-i18n="field.groupe">Cardano Learning &amp; Research, 2026</figcaption>
+                </figure>
             </div>
         </div>
     </section>
@@ -199,36 +234,42 @@
             <div class="services-grid" role="list">
                 <article class="service-card" role="listitem">
                     <div class="service-card-top">
+                        <span class="card-icon" aria-hidden="true"><i class="fas fa-pen-ruler"></i></span>
                         <h3 class="service-card-title" data-i18n="services.cards.ui.title">UI/UX &amp; développement Web3</h3>
                     </div>
                     <p class="service-card-desc" data-i18n="services.cards.ui.desc">Maquettes, parcours utilisateur et développement d'applications connectées à Cardano.</p>
                 </article>
                 <article class="service-card" role="listitem">
                     <div class="service-card-top">
+                        <span class="card-icon" aria-hidden="true"><i class="fas fa-database"></i></span>
                         <h3 class="service-card-title" data-i18n="services.cards.data.title">Bases de données</h3>
                     </div>
                     <p class="service-card-desc" data-i18n="services.cards.data.desc">Conception, modélisation et gestion de bases de données.</p>
                 </article>
                 <article class="service-card" role="listitem">
                     <div class="service-card-top">
+                        <span class="card-icon" aria-hidden="true"><i class="fas fa-clipboard-check"></i></span>
                         <h3 class="service-card-title" data-i18n="services.cards.review.title">Revue de projets Web2 &amp; Web3</h3>
                     </div>
                     <p class="service-card-desc" data-i18n="services.cards.review.desc">Lecture critique des livrables, des jalons et des preuves de réalisation.</p>
                 </article>
                 <article class="service-card" role="listitem">
                     <div class="service-card-top">
+                        <span class="card-icon" aria-hidden="true"><i class="fas fa-chalkboard-teacher"></i></span>
                         <h3 class="service-card-title" data-i18n="services.cards.content.title">Contenus Web3 &amp; formation</h3>
                     </div>
                     <p class="service-card-desc" data-i18n="services.cards.content.desc">Articles, tutoriels et sessions de formation pour équipes et communautés.</p>
                 </article>
                 <article class="service-card" role="listitem">
                     <div class="service-card-top">
+                        <span class="card-icon" aria-hidden="true"><i class="fas fa-server"></i></span>
                         <h3 class="service-card-title" data-i18n="services.cards.stakepool.title">Validateur Safrochain &amp; infrastructure</h3>
                     </div>
                     <p class="service-card-desc" data-i18n="services.cards.stakepool.desc">Installation du VPS, déploiement, maintenance et surveillance de votre nœud.</p>
                 </article>
                 <article class="service-card" role="listitem">
                     <div class="service-card-top">
+                        <span class="card-icon" aria-hidden="true"><i class="fas fa-bullhorn"></i></span>
                         <h3 class="service-card-title" data-i18n="services.cards.ambassador.title">Ambassadeur blockchain</h3>
                     </div>
                     <p class="service-card-desc" data-i18n="services.cards.ambassador.desc">Représentation et animation de communautés, d'abord autour de Cardano.</p>
